@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         executionOrder="random"
+         failOnRisky="true"
+         failOnWarning="true">
+    <testsuites>
+        <!-- `tests`, not a list of subdirectories: a suite that names them one by one
+             silently stops collecting the next one somebody adds. Four of the seven
+             AuthKit packages shipped a tests/Architecture that was never collected, so
+             their credential guard had never once executed. -->
+        <testsuite name="laranail/password">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>src</directory>
+        </include>
+    </source>
+    <!-- No <coverage> block. With one, a bare `pest` run on a build with no coverage
+         driver exits 0 having run nothing at all. -->
+</phpunit>

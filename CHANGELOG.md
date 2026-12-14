@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to `laranail/password` are documented here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+Initial release. `laranail/password` replaces `laranail/password-tools` and
+`laranail/password-history` with one package, so the rule that refuses a password and the
+generator that produces one read the same `PasswordPolicy`. See
+[docs/upgrading.md](docs/upgrading.md) for the move.
+
+- `PasswordPolicy`, immutable, read by both the validation rules and both generators.
+- `StrongPassword` and `UnusedPassword` validation rules, container-resolved, with
+  `class_exists`-guarded macros onto `laranail/validation`'s `password()` builder.
+- Fluent, immutable password and passphrase builders over `random_int()`, with the bundled EFF
+  large wordlist (7,776 words, CC-BY).
+- `PasswordScorer` contract over `bjeavons/zxcvbn-php`, with the engine's English feedback mapped
+  onto 28 translatable `FeedbackKey` cases.
+- Password history and state: two tables, the `HasPassword` trait, `PasswordManager`, and
+  `HistoryRepository` / `StateRepository` / `TenantResolver` contracts.
+- Four Artisan commands under `laranail::password.*`, with confirmation on the two that can
+  affect every account.
+- An opt-in strength-meter endpoint whose throttle cannot be configured away.
+- A migration guard on rollback, which drops the archive.
+
+### Fixed
+
+Carried over from the two packages this replaces. Each changes observable behaviour, and
+[docs/upgrading.md](docs/upgrading.md) lists what an application may have been relying on.
+
+- A negative `keep` deleted the entire archive for every account, with exit code 0 and a message
+  saying it had pruned. `Keep` refuses negative, non-numeric and over-100 values.
+- `$table->morphs('user')` coerced a UUID account key to its leading digits on SQLite, so two
+  accounts whose keys shared a first character shared one history. Both key columns are now
+  declared as strings.
+- The published config was read at a different key from the one it registered, so every value in
+  it was inert and the package ran on its inline defaults.
+- The rollback guard's config shape was `['rollback' => true]`, which the toolkit's guard never
+  reads — rollbacks were not guarded.
+- The archive write and the state write ran in two transactions.
+- Both rules returned without calling `$fail` for a non-string value, which Laravel treats as
+  acceptance, so `password[]=x` satisfied them.
+- `UnusedPassword` resolved no subject rather than refusing, so a reuse check could silently not
+  happen.
+- The generator left its seeded characters in recipe order, a four-character crib on every
+  password it issued, and returned its best attempt rather than throwing when it could not meet
+  the score floor.
+- The scorer constructed a fresh `Zxcvbn` per call and read `config()` inside its scoring method.
+- `prune --user` gated on `is_numeric()`, so a UUID-keyed account could not be targeted.
+- The snapshot accessors re-queried per call rather than memoising per model instance.

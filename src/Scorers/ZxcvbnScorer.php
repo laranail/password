@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Simtabi\Laranail\Password\Scorers;
+
+use ZxcvbnPhp\Zxcvbn;
+use SensitiveParameter;
+use Simtabi\Laranail\Password\Domain\ValueObjects\Score;
+use Simtabi\Laranail\Password\Domain\Contracts\PasswordScorer;
+use Simtabi\Laranail\Password\Domain\ValueObjects\FeedbackKey;
+
+/**
+ * The default scorer, over bjeavons/zxcvbn-php.
+ *
+ * Its one job beyond delegation is the brittle part, isolated here: bjeavons emits
+ * hardcoded English prose rather than keys, so this class maps every string it can
+ * produce onto {@see FeedbackKey}. Everything downstream is key-based, so a bjeavons
+ * update that rewords a string fails this package's mapping guard in CI instead of
+ * leaking English past the translated catalogue.
+ *
+ * Two things are injected that the version this replaces reached for, and both were
+ * defects rather than style:
+ *
+ * - **The engine.** It was `new Zxcvbn()` per call, and that constructor loads and
+ *   builds the ranked frequency dictionaries — roughly 30,000 entries across English
+ *   words, surnames and common passwords — on every single score. A strength meter
+ *   endpoint rebuilt them on each keystroke.
+ * - **The configured user inputs.** They were read with the `config()` helper inside the
+ *   scoring method, which is a hidden dependency that no test can substitute and no
+ *   signature mentions, and which ties a domain-shaped class to a booted framework.
+ */
+final readonly class ZxcvbnScorer implements PasswordScorer
+{
+    /** Every warning string bjeavons can emit, to the canonical key. */
+    public const array WARNINGS = [
+        'Straight rows of keys are easy to guess'                               => FeedbackKey::WarningStraightRow,
+        'Short keyboard patterns are easy to guess'                             => FeedbackKey::WarningKeyPattern,
+        'Repeats like "aaa" are easy to guess'                                  => FeedbackKey::WarningSimpleRepeat,
+        'Repeats like "abcabcabc" are only slightly harder to guess than "abc"' => FeedbackKey::WarningExtendedRepeat,
+        'Sequences like abc or 6543 are easy to guess'                          => FeedbackKey::WarningSequences,
+        'Recent years are easy to guess'                                        => FeedbackKey::WarningRecentYears,
+        'Dates are often easy to guess'                                         => FeedbackKey::WarningDates,
+        'This is a top-10 common password'                                      => FeedbackKey::WarningTopTen,
+        'This is a top-100 common password'                                     => FeedbackKey::WarningTopHundred,
+        'This is a very common password'                                        => FeedbackKey::WarningCommon,
+        'This is similar to a commonly used password'                           => FeedbackKey::WarningSimilarToCommon,
+        'A word by itself is easy to guess'                                     => FeedbackKey::WarningWordByItself,
+        'Names and surnames by themselves are easy to guess'                    => FeedbackKey::WarningNamesByThemselves,
+        'Common names and surnames are easy to guess'                           => FeedbackKey::WarningCommonNames,
+    ];
+
+    /** Every suggestion string bjeavons can emit, to the canonical key. */
+    public const array SUGGESTIONS = [
+        "Predictable substitutions like '@' instead of 'a' don't help very much" => FeedbackKey::SuggestionL33t,
+        "Reversed words aren't much harder to guess"                             => FeedbackKey::SuggestionReverseWords,
+        'All-uppercase is almost as easy to guess as all-lowercase'              => FeedbackKey::SuggestionAllUppercase,
+        "Capitalization doesn't help very much"                                  => FeedbackKey::SuggestionCapitalization,
+        'Avoid dates and years that are associated with you'                     => FeedbackKey::SuggestionDates,
+        'Avoid recent years'                                                     => FeedbackKey::SuggestionRecentYears,
+        'Avoid years that are associated with you'                               => FeedbackKey::SuggestionAssociatedYears,
+        'Avoid sequences'                                                        => FeedbackKey::SuggestionSequences,
+        'Avoid repeated words and characters'                                    => FeedbackKey::SuggestionRepeated,
+        'Use a longer keyboard pattern with more turns'                          => FeedbackKey::SuggestionLongerKeyboardPattern,
+        'Add another word or two. Uncommon words are better.'                    => FeedbackKey::SuggestionAnotherWord,
+        'Use a few words, avoid common phrases'                                  => FeedbackKey::SuggestionUseWords,
+        'No need for symbols, digits, or uppercase letters'                      => FeedbackKey::SuggestionNoNeed,
+    ];
+
+    /**
+     * Scoring is super-linear in input length, and past this the answer is settled.
+     *
+     * The cap is a denial-of-service guard, not a tuning knob: the meter endpoint and the
+     * validation rule both reach here with whatever was submitted, and a megabyte of text
+     * scored at full length is a request that never returns. A password this long is
+     * already at the ceiling, so answering on the prefix cannot lower the verdict.
+     */
+    private const int MAX_SCORED_LENGTH = 4096;
+
+    /**
+     * @param list<string> $userInputs Site-wide values an attacker guesses first — the
+     *                                 application's own name, its domain. Per-account
+     *                                 values are passed per call, because they belong to
+     *                                 the request and not to the container.
+     */
+    public function __construct(
+        private Zxcvbn $zxcvbn,
+        private array $userInputs = [],
+    ) {}
+
+    public function score(#[SensitiveParameter] string $password, array $userInputs = []): Score
+    {
+        $result = $this->zxcvbn->passwordStrength(
+            mb_substr($password, 0, self::MAX_SCORED_LENGTH),
+            [...$this->userInputs, ...array_values(array_filter($userInputs, is_string(...)))],
+        );
+
+        $feedback = $result['feedback'] ?? [];
+        $warning = is_array($feedback) ? ($feedback['warning'] ?? '') : '';
+        $rawSuggestions = is_array($feedback) ? ($feedback['suggestions'] ?? []) : [];
+        $score = $result['score'] ?? 0;
+        $guesses = $result['guesses'] ?? null;
+
+        return new Score(
+            score: is_int($score) ? $score : 0,
+            warning: is_string($warning) ? (self::WARNINGS[$warning] ?? null) : null,
+            suggestions: $this->keyed(is_array($rawSuggestions) ? $rawSuggestions : []),
+            guessesLog10: is_numeric($guesses) && (float) $guesses > 0 ? log10((float) $guesses) : null,
+        );
+    }
+
+    /**
+     * @param array<array-key, mixed> $suggestions
+     *
+     * @return list<FeedbackKey>
+     */
+    private function keyed(array $suggestions): array
+    {
+        $keys = [];
+
+        foreach ($suggestions as $suggestion) {
+            $key = is_string($suggestion) ? (self::SUGGESTIONS[$suggestion] ?? null) : null;
+
+            if ($key instanceof FeedbackKey && ! in_array($key, $keys, true)) {
+                $keys[] = $key;
+            }
+        }
+
+        return $keys;
+    }
+}
