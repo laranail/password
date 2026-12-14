@@ -62,6 +62,13 @@ abstract class TestCase extends IsolatedTestCase
     {
         $this->loadLaravelMigrations();
 
+        // A tenanted application carries its own tenant column; the framework's users
+        // table has none. ColumnTenantResolver reads whatever column it is told to, so
+        // the suite has to supply one to exercise it at all.
+        Schema::table('users', function (Blueprint $table): void {
+            $table->string('tenant_id', 64)->nullable();
+        });
+
         // A UUID-keyed accounts table beside the framework's integer-keyed one, so the
         // suite can exercise both key types against the same package code. The package
         // this replaces could not store a row for a UUID-keyed account at all, and on

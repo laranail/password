@@ -70,5 +70,55 @@ Most tenancy packages switch the default connection per request, so leaving this
 usually all that is needed. The repositories resolve the connection per request for exactly that
 reason.
 
+
+## The resolver is asked about the subject, not the request
+
+`currentTenantId()` takes the account being written about:
+
+```php
+public function currentTenantId(?Authenticatable $user = null): ?string;
+```
+
+That parameter exists because of administrative resets. A resolver reading ambient request
+context answers with whoever is signed in — so an administrator resetting someone else's password
+stamps **their own** tenant onto the subject's row, and a later tenant purge misses it. A resolver
+that reads the subject's own record cannot make that mistake.
+
+It is optional, so a purely ambient resolver can ignore it, and so a tenant-wide purge with no
+subject in hand still gets an answer.
+
+### Reading the tenant off the account's own column
+
+```php
+use Simtabi\Laranail\Password\Domain\Contracts\TenantResolver;
+use Simtabi\Laranail\Password\Tenancy\ColumnTenantResolver;
+
+// In a service provider's register():
+$this->app->scoped(TenantResolver::class, fn () => new ColumnTenantResolver('tenant_id'));
+```
+
+An account that is not an Eloquent model, or a column that does not exist, resolves to `null` —
+"no tenant", which is what an untenanted install stamps. So this degrades to single-tenant
+behaviour rather than throwing on a custom user provider.
+
+### Anything else
+
+```php
+use Simtabi\Laranail\Password\Tenancy\CallbackTenantResolver;
+
+$this->app->scoped(TenantResolver::class, fn () => new CallbackTenantResolver(
+    fn (?Authenticatable $user) => Tenant::current()?->getKey(),
+));
+```
+
+The closure runs per resolution and is never memoised: a tenant is request-derived state, and
+caching it on a container binding is how a queue worker stamps one tenant's id onto the next
+tenant's rows.
+
+> **Bind the resolver in `register()`, before anything resolves a repository.** The repositories
+> are `scoped` and take the resolver in their constructors, so rebinding it after one has been
+> built leaves that instance alone and the new resolver is never asked.
+
 ---
+
 [← Docs index](../../README.md#documentation)

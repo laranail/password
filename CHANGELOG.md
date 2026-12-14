@@ -28,7 +28,17 @@ generator that produces one read the same `PasswordPolicy`. See
 - An opt-in strength-meter endpoint whose throttle cannot be configured away.
 - A migration guard on rollback, which drops the archive.
 
+- `HistoryRepository::changedAt()`, `PasswordManager::changedAt()` and
+  `HasPassword::passwordChangedAt()` — when each remembered password was replaced, newest first,
+  as dates and never hashes. Replaces the retired `PasswordHistoryTimeline`, which the merge had
+  dropped while `laranail/authkit` still consumed it.
+- `Tenancy\ColumnTenantResolver`, replacing the retired `UserColumnTenantResolver`: reads the
+  tenant off the account's own column.
+
 ### Fixed
+- `TenantResolver::currentTenantId()` now receives the account being written about. It read
+  ambient request context before, so an administrator resetting another person's password
+  stamped their own tenant onto that person's row and a later tenant purge missed it.
 
 Carried over from the two packages this replaces. Each changes observable behaviour, and
 [docs/upgrading.md](docs/upgrading.md) lists what an application may have been relying on.

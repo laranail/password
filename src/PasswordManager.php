@@ -162,4 +162,18 @@ final class PasswordManager
     {
         return $this->history->prune($user, $keep ?? $this->policy->keep);
     }
+
+    /**
+     * When this account's remembered passwords were replaced, newest first.
+     *
+     * For an account page or an audit. It returns dates, never hashes — the archive is
+     * readable as a timeline without being readable as a list of passwords, which is the
+     * only shape of this question worth answering.
+     *
+     * @return list<CarbonImmutable>
+     */
+    public function changedAt(Authenticatable $user, ?Keep $keep = null): array
+    {
+        return $this->history->changedAt($user, $keep ?? $this->policy->keep);
+    }
 }

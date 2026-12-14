@@ -71,7 +71,7 @@ it('declares strict types in every source file', function (): void {
     // The floor is what makes this a guard rather than a glob that stopped matching: a
     // sweep whose pattern breaks reports a clean tree instead of a broken search. Raise it
     // deliberately when the package grows.
-    expect($files)->toHaveCount(48);
+    expect($files)->toHaveCount(49);
 
     // Collected, not asserted one at a time — a loop of individual expectations stops at
     // the first offender and names only that one. `toContain` also takes a VARIADIC list

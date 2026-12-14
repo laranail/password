@@ -117,7 +117,7 @@ final readonly class EloquentStateRepository implements StateRepository, TenantP
             [[
                 ...$key,
                 ...$values,
-                'tenant_id'  => $this->tenants->currentTenantId(),
+                'tenant_id'  => $this->tenants->currentTenantId($user),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]],

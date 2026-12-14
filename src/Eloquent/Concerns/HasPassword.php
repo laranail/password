@@ -99,6 +99,19 @@ trait HasPassword
         return $this;
     }
 
+    /**
+     * When this account's remembered passwords were replaced, newest first.
+     *
+     * Dates, never hashes. An account page can say "you last changed your password on …"
+     * and list the previous changes without the archive becoming readable as passwords.
+     *
+     * @return list<CarbonImmutable>
+     */
+    public function passwordChangedAt(?Keep $keep = null): array
+    {
+        return $this->passwordManager()->changedAt($this, $keep);
+    }
+
     public function passwordSetAt(): ?CarbonImmutable
     {
         return $this->passwordSnapshot()->setAt;

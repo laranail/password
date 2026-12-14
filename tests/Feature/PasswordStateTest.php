@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Password\Facades\Password;
 use Simtabi\Laranail\Password\Tests\Fixtures\User;
 use Simtabi\Laranail\Password\Domain\ValueObjects\Keep;
 use Simtabi\Laranail\Password\Domain\Policy\PasswordPolicy;
+use Simtabi\Laranail\Password\Tenancy\ColumnTenantResolver;
+use Simtabi\Laranail\Password\Tenancy\CallbackTenantResolver;
+use Simtabi\Laranail\Password\Domain\Contracts\TenantResolver;
 use Simtabi\Laranail\Password\Domain\ValueObjects\HashedPassword;
 use Simtabi\Laranail\Password\Domain\ValueObjects\PasswordOrigin;
 use Simtabi\Laranail\Password\Domain\ValueObjects\PasswordSnapshot;
@@ -141,4 +145,144 @@ it('drops both tables rows when the account is deleted', function (): void {
 
     expect(DB::table('laranail_password_history')->count())->toBe(0)
         ->and(DB::table('laranail_password_states')->count())->toBe(0);
+});
+
+/*
+|--------------------------------------------------------------------------
+| The archive as a timeline
+|--------------------------------------------------------------------------
+|
+| "You last changed your password on …" and the dates a reviewer needs, answered from the
+| same rows the reuse check reads — without the archive becoming readable as a list of
+| passwords. Added because `laranail/authkit` consumed this and the merge had dropped it:
+| a capability ships in or before the change that depends on it.
+|
+*/
+
+it('reports when each remembered password was replaced, newest first', function (): void {
+    $user = account('timeline@example.test');
+
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-01-01 09:00:00'));
+    Password::recordChange($user, HashedPassword::of(bcrypt('first')), PasswordOrigin::Chosen, Keep::of(5));
+
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-02-01 09:00:00'));
+    Password::recordChange($user, HashedPassword::of(bcrypt('second')), PasswordOrigin::Chosen, Keep::of(5));
+
+    CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-03-01 09:00:00'));
+    Password::recordChange($user, HashedPassword::of(bcrypt('third')), PasswordOrigin::Chosen, Keep::of(5));
+
+    $times = Password::changedAt($user, Keep::of(5));
+
+    expect($times)->toHaveCount(3)
+        ->and($times[0]->toDateString())->toBe('2026-03-01')
+        ->and($times[1]->toDateString())->toBe('2026-02-01')
+        ->and($times[2]->toDateString())->toBe('2026-01-01');
+
+    CarbonImmutable::setTestNow();
+});
+
+it('returns dates and nothing else', function (): void {
+    // The assertion that matters: a timeline that leaked a hash would be a worse version
+    // of the archive it reads. Every entry is a date object, so there is nothing else to leak.
+    $user = account('dates@example.test');
+
+    Password::recordChange($user, HashedPassword::of(bcrypt('previous')), PasswordOrigin::Chosen, Keep::of(5));
+
+    expect(Password::changedAt($user, Keep::of(5)))->each->toBeInstanceOf(CarbonImmutable::class);
+});
+
+it('bounds the timeline by keep, as every other archive read is bounded', function (): void {
+    $user = account('bounded@example.test');
+
+    for ($i = 0; $i < 6; $i++) {
+        Password::recordChange($user, HashedPassword::of(bcrypt('pass-' . $i)), PasswordOrigin::Chosen, Keep::of(50));
+    }
+
+    expect(Password::changedAt($user, Keep::of(2)))->toHaveCount(2)
+        ->and(Password::changedAt($user, Keep::none()))->toBe([]);
+});
+
+it('reads the archive, not the state row', function (): void {
+    // An account with a state row and no archive has no timeline: nothing has been
+    // replaced yet. Reading set_at here instead would report the CURRENT password's date
+    // as though it were a past change — plausibly, and one change too early.
+    $user = account('nothing@example.test');
+
+    Password::recordChange($user, null, PasswordOrigin::Chosen, Keep::of(5));
+
+    expect(Password::snapshot($user)->known())->toBeTrue()
+        ->and(Password::changedAt($user, Keep::of(5)))->toBe([]);
+});
+
+it('is reachable from the model', function (): void {
+    $user = account('trait@example.test');
+
+    Password::recordChange($user, HashedPassword::of(bcrypt('previous')), PasswordOrigin::Chosen, Keep::of(5));
+
+    expect($user->passwordChangedAt(Keep::of(5)))->toHaveCount(1);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Tenancy stamps the subject's tenant, not the requester's
+|--------------------------------------------------------------------------
+|
+| The tenant on a history row is metadata about whose account changed. Reading it from
+| ambient request context stamps whoever was signed in, which is wrong for every
+| administrative reset -- the case tenancy exists to keep separate.
+|
+| The resolver is a container binding, so each test binds it before the repositories are
+| first resolved. Binding it afterwards would not reach them: they are scoped, they take
+| the resolver in their constructors, and a rebind leaves the built instance alone. That
+| is the same vacuity that made an earlier expiry test agree with itself.
+|
+*/
+
+it('stamps the subject tenant when an administrator resets another account', function (): void {
+    app()->scoped(TenantResolver::class, fn (): TenantResolver => new ColumnTenantResolver);
+
+    $subject = account('subject@example.test');
+    $subject->forceFill(['tenant_id' => 'tenant-b'])->save();
+
+    // Nobody is signed in as the subject; this is an administrative reset.
+    Password::recordChange($subject, HashedPassword::of(bcrypt('previous')), PasswordOrigin::Chosen, Keep::of(5));
+
+    expect(stringColumn(DB::table('laranail_password_history')->value('tenant_id')))->toBe('tenant-b')
+        ->and(stringColumn(DB::table('laranail_password_states')->value('tenant_id')))->toBe('tenant-b');
+});
+
+it('treats a missing or blank tenant column as no tenant', function (): void {
+    // Degrades to single-tenant rather than throwing: an install that never adopted
+    // tenancy has no such column, and a password change must not depend on one.
+    app()->scoped(TenantResolver::class, fn (): TenantResolver => new ColumnTenantResolver('no_such_column'));
+
+    $user = account('untenanted@example.test');
+
+    Password::recordChange($user, HashedPassword::of(bcrypt('previous')), PasswordOrigin::Chosen, Keep::of(5));
+
+    expect(DB::table('laranail_password_history')->value('tenant_id'))->toBeNull();
+});
+
+it('hands the subject to a closure resolver too', function (): void {
+    $seen = [];
+
+    // `function () use (&$seen)`, not `fn () =>`: an arrow function auto-captures by VALUE,
+    // so a nested `use (&$seen)` would bind a reference to the arrow function's own copy
+    // and every write would land there. The test then reads an empty array and reports the
+    // resolver was never called, which is not what happened.
+    app()->scoped(TenantResolver::class, function () use (&$seen): TenantResolver {
+        return new CallbackTenantResolver(function (?Authenticatable $subject) use (&$seen): string {
+            $seen[] = $subject?->getAuthIdentifier();
+
+            return 'tenant-c';
+        });
+    });
+
+    $user = account('closure@example.test');
+
+    Password::recordChange($user, HashedPassword::of(bcrypt('previous')), PasswordOrigin::Chosen, Keep::of(5));
+
+    expect($seen)->not->toBe([])
+        ->and($seen[0])->toBe($user->getAuthIdentifier())
+        ->and(stringColumn(DB::table('laranail_password_history')->value('tenant_id')))->toBe('tenant-c');
 });

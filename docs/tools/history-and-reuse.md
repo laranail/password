@@ -105,5 +105,38 @@ interface HistoryRepository
 Bind your own to put the archive somewhere other than Eloquent. `ReuseChecker` takes the
 contract, so nothing above it changes.
 
+
+## The archive as a timeline
+
+`changedAt()` answers when each remembered password stopped being current, newest first — for an
+account page ("you last changed your password on …") or an audit that needs the dates.
+
+```php
+foreach (Password::changedAt($user) as $at) {
+    echo $at->toFormattedDateString();
+}
+
+// Or from the model:
+$user->passwordChangedAt();
+```
+
+It returns `CarbonImmutable` instances and nothing else, so the archive is readable as a timeline
+without being readable as a list of passwords. Both forms take an optional `Keep` to bound the
+result; without one they use the configured `keep`.
+
+It reads `created_at` — the moment a row was written, which is the moment its password stopped
+being current. Not `set_at`, which records when that password *came into force*: reading that
+here would report every date one change too early, and plausibly.
+
+An account with a state row and no archive has no timeline, correctly — nothing has been
+replaced yet.
+
+> This was added after the merge, because `laranail/authkit` consumed the retired
+> `PasswordHistoryTimeline` and the merged package had dropped it. It is one method on
+> `HistoryRepository` rather than a second optional interface: the package this replaces kept its
+> timeline apart so a third-party store written against its first release kept compiling, and that
+> reason does not transfer to a package at version 0 with one shipped implementation.
+
 ---
+
 [← Docs index](../../README.md#documentation)

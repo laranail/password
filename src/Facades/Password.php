@@ -20,6 +20,7 @@ use Simtabi\Laranail\Password\PasswordManager;
  * @method static void clearChangeRequirement(\Illuminate\Contracts\Auth\Authenticatable $user)
  * @method static bool changeRequired(\Illuminate\Contracts\Auth\Authenticatable $user)
  * @method static void forget(\Illuminate\Contracts\Auth\Authenticatable $user)
+ * @method static list<\Carbon\CarbonImmutable> changedAt(\Illuminate\Contracts\Auth\Authenticatable $user, ?\Simtabi\Laranail\Password\Domain\ValueObjects\Keep $keep = null)
  * @method static int prune(\Illuminate\Contracts\Auth\Authenticatable $user, ?\Simtabi\Laranail\Password\Domain\ValueObjects\Keep $keep = null)
  *
  * @see PasswordManager

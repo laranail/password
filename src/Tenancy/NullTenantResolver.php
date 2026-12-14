@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\Password\Tenancy;
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Password\Domain\Contracts\TenantResolver;
 
 /**
@@ -15,7 +16,7 @@ use Simtabi\Laranail\Password\Domain\Contracts\TenantResolver;
  */
 final readonly class NullTenantResolver implements TenantResolver
 {
-    public function currentTenantId(): ?string
+    public function currentTenantId(?Authenticatable $user = null): ?string
     {
         return null;
     }

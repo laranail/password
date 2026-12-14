@@ -21,18 +21,99 @@ process — some of which your application may have been relying on.
 
 ## Names
 
+**The two packages' root namespaces had no separator after `Password`.** An earlier revision of
+this page wrote them as `Simtabi\Laranail\Password\Tools\*` and
+`Simtabi\Laranail\Password\History\*`, which never existed — so a search for them finds nothing
+and reads as "this application has no call sites". Search for the real ones:
+
+```bash
+grep -rln 'Simtabi\\Laranail\\Password\(Tools\|History\)' app src config database routes tests
+```
+
 | Was | Now |
 |---|---|
-| `Simtabi\Laranail\Password\Tools\*` | `Simtabi\Laranail\Password\*` |
-| `Simtabi\Laranail\Password\History\*` | `Simtabi\Laranail\Password\*` |
+| `Simtabi\Laranail\PasswordTools\*` | `Simtabi\Laranail\Password\*` |
+| `Simtabi\Laranail\PasswordHistory\*` | `Simtabi\Laranail\Password\*` |
 | `config('laranail.password-tools.*')` | `config('laranail.password.*')` |
 | `config('laranail.password-history.*')` | `config('laranail.password.*')` |
-| `config/laranail/password-tools.php` | `config/laranail/password.php` |
-| `laranail::password-tools.*` commands | `laranail::password.*` |
+| `config/laranail/password-tools.php`, `…/password-history.php` | `config/laranail/password.php` |
+| `laranail::password-tools.*`, `laranail::password-history.*` commands | `laranail::password.*` |
 | `laranail::password-tools-config` tag | `laranail::password-config` |
 | `password_histories` table | `laranail_password_history` |
 | `password_states` table | `laranail_password_states` |
-| `HasPasswordHistory`, `TracksPasswordState` | one trait, `HasPassword` |
+
+### Every public class, both packages
+
+All 31, so a search can be exhaustive rather than representative. `Password\` below is short for
+`Simtabi\Laranail\Password\`.
+
+**From `laranail/password-tools`:**
+
+| Was | Now |
+|---|---|
+| `PasswordTools\PasswordToolsManager` | `Password\PasswordManager` |
+| `PasswordTools\Facades\PasswordTools` | `Password\Facades\Password` |
+| `PasswordTools\Providers\PasswordToolsServiceProvider` | `Password\Providers\PasswordServiceProvider` |
+| `PasswordTools\Contracts\PasswordScorer` | `Password\Domain\Contracts\PasswordScorer` |
+| `PasswordTools\Scorers\ZxcvbnScorer` | `Password\Scorers\ZxcvbnScorer` |
+| `PasswordTools\Rules\StrongPassword` | `Password\Rules\StrongPassword` |
+| `PasswordTools\Generators\PasswordBuilder` | `Password\Builders\PasswordBuilder` |
+| `PasswordTools\Generators\PassphraseBuilder` | `Password\Builders\PassphraseBuilder` |
+| `PasswordTools\Support\Score` | `Password\Domain\ValueObjects\Score` |
+| `PasswordTools\Support\FeedbackKey` | `Password\Domain\ValueObjects\FeedbackKey` |
+| `PasswordTools\Support\WordList` | `Password\Domain\ValueObjects\WordList` |
+| `PasswordTools\Http\MeterController` | `Password\Http\MeterController` |
+| `PasswordTools\Commands\CheckCommand` | `Password\Commands\CheckCommand` |
+| `PasswordTools\Commands\GenerateCommand` | `Password\Commands\GenerateCommand` |
+
+**From `laranail/password-history`:**
+
+| Was | Now |
+|---|---|
+| `PasswordHistory\Concerns\HasPasswordHistory` | `Password\Eloquent\Concerns\HasPassword` |
+| `PasswordHistory\Contracts\PasswordHistoryStore` | `Password\Domain\Contracts\HistoryRepository` |
+| `PasswordHistory\Contracts\PasswordStateStore` | `Password\Domain\Contracts\StateRepository` |
+| `PasswordHistory\Contracts\PasswordHistoryTimeline` | folded into `HistoryRepository::changedAt()` |
+| `PasswordHistory\Contracts\PasswordHistoryTenancy` | `Password\Domain\Contracts\TenantPurgeable` |
+| `PasswordHistory\Contracts\TenantResolver` | `Password\Domain\Contracts\TenantResolver` |
+| `PasswordHistory\Stores\EloquentPasswordHistoryStore` | `Password\Eloquent\Repositories\EloquentHistoryRepository` |
+| `PasswordHistory\Models\PasswordHistory` | `Password\Eloquent\Models\PasswordHistoryEntry` |
+| `PasswordHistory\Models\PasswordState` | `Password\Eloquent\Models\PasswordStateRecord` |
+| `PasswordHistory\Rules\UnusedPassword` | `Password\Rules\UnusedPassword` |
+| `PasswordHistory\Support\PasswordOrigin` | `Password\Domain\ValueObjects\PasswordOrigin` |
+| `PasswordHistory\Support\PasswordSnapshot` | `Password\Domain\ValueObjects\PasswordSnapshot` |
+| `PasswordHistory\Tenancy\NullTenantResolver` | `Password\Tenancy\NullTenantResolver` |
+| `PasswordHistory\Tenancy\UserColumnTenantResolver` | `Password\Tenancy\ColumnTenantResolver` |
+| `PasswordHistory\Providers\PasswordHistoryServiceProvider` | `Password\Providers\PasswordServiceProvider` |
+| `PasswordHistory\Commands\PruneCommand` | `Password\Commands\PruneCommand` |
+| `PasswordHistory\Observers\PasswordChangeObserver` | **removed** — see below |
+
+**There was never a `TracksPasswordState` trait.** An earlier revision of this page said
+`HasPasswordHistory` and `TracksPasswordState` merged into `HasPassword`. Only the first existed;
+the second was invented by the page. `HasPassword` replaces the one trait, and adds the state
+accessors that were previously reached through the store.
+
+### The observer is gone, and nothing replaces it
+
+`PasswordChangeObserver` watched every model save and archived the outgoing hash when
+`password` was dirty. It is removed by owner decision (2026-12-14), not deprecated, and no shim
+ships.
+
+Record the change where the change happens instead:
+
+```php
+Password::recordChange($user, $previousHash, PasswordOrigin::Chosen);
+```
+
+Why: an observer fires on any save that touches the column — a seeder, a factory, a bulk
+`update()` that rehashes — so the archive filled with entries no human ever set, and the
+`keep` window silently covered a shorter span of real changes than it claimed. An explicit call
+at the point of change cannot do that, and it is the only place that knows *why* the password
+changed, which is what `PasswordOrigin` records.
+
+Measured before removing it: nothing in the laranail estate referenced the class
+(`grep -rln PasswordChangeObserver` across 5,793 PHP files in the four org trees, with a control
+pattern returning 12).
 
 ## Rules are container-resolved now
 

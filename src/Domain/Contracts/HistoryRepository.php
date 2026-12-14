@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\Password\Domain\Contracts;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Password\Domain\ValueObjects\Keep;
 use Simtabi\Laranail\Password\Domain\ValueObjects\HashedPassword;
@@ -42,6 +43,23 @@ interface HistoryRepository
 
     /** Drop everything past the newest $keep entries. Returns how many rows went. */
     public function prune(Authenticatable $user, Keep $keep): int;
+
+    /**
+     * When each remembered password stopped being current, newest first, at most $keep.
+     *
+     * For an account page or an audit — "you last changed your password on …", or the dates
+     * a reviewer needs — without handing out a hash. A row is written at the moment its
+     * password is replaced, so each time is a password change.
+     *
+     * Part of this contract rather than a separate optional interface. The package this
+     * replaces kept its timeline apart so a third-party store written against its first
+     * release kept compiling; that reason does not transfer to a package at version 0 with
+     * one shipped implementation, and an `instanceof` check against an interface with a
+     * single implementor is an extension point nothing reads.
+     *
+     * @return list<CarbonImmutable>
+     */
+    public function changedAt(Authenticatable $user, Keep $keep): array;
 
     /** Forget this account's archive entirely — account deletion, or an erasure request. */
     public function forget(Authenticatable $user): void;

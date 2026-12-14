@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\Password\Eloquent\Repositories;
 
+use DateTimeInterface;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Password\Domain\ValueObjects\Keep;
@@ -46,7 +48,7 @@ final readonly class EloquentHistoryRepository implements HistoryRepository, Ten
             [
                 'origin'    => $origin,
                 'set_at'    => null,
-                'tenant_id' => $this->tenants->currentTenantId(),
+                'tenant_id' => $this->tenants->currentTenantId($user),
             ],
         );
 
@@ -71,6 +73,28 @@ final readonly class EloquentHistoryRepository implements HistoryRepository, Ten
         }
 
         return $hashes;
+    }
+
+    /** @return list<CarbonImmutable> */
+    public function changedAt(Authenticatable $user, Keep $keep): array
+    {
+        if ($keep->isNone()) {
+            return [];
+        }
+
+        $times = [];
+
+        // `created_at`, not `set_at`: a row is written at the moment its password stops
+        // being current, so created_at IS the moment of the change. set_at records when
+        // that password came into force, which is the previous change — reading it here
+        // would report every date one change too early, and plausibly, which is worse.
+        foreach ($this->newest($user)->limit($keep->value)->pluck('created_at') as $at) {
+            if ($at instanceof DateTimeInterface) {
+                $times[] = CarbonImmutable::instance($at);
+            }
+        }
+
+        return $times;
     }
 
     public function prune(Authenticatable $user, Keep $keep): int

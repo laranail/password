@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Password\Tenancy;
 
 use Closure;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Password\Domain\Contracts\TenantResolver;
 
 /**
@@ -12,7 +13,10 @@ use Simtabi\Laranail\Password\Domain\Contracts\TenantResolver;
  * where the tenancy package already has an accessor and a whole class is overkill:
  *
  * ```php
- * Password::resolveTenantUsing(fn () => Tenant::current()?->getKey());
+ * // In a service provider's register():
+ * $this->app->scoped(TenantResolver::class, fn () => new CallbackTenantResolver(
+ *     fn (?Authenticatable $user) => Tenant::current()?->getKey(),
+ * ));
  * ```
  *
  * The closure is called per resolution, never memoised. A tenant is request-derived
@@ -23,9 +27,9 @@ final readonly class CallbackTenantResolver implements TenantResolver
 {
     public function __construct(private Closure $resolver) {}
 
-    public function currentTenantId(): ?string
+    public function currentTenantId(?Authenticatable $user = null): ?string
     {
-        $id = ($this->resolver)();
+        $id = ($this->resolver)($user);
 
         return is_scalar($id) ? (string) $id : null;
     }
