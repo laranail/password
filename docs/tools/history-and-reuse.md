@@ -137,6 +137,33 @@ replaced yet.
 > timeline apart so a third-party store written against its first release kept compiling, and that
 > reason does not transfer to a package at version 0 with one shipped implementation.
 
+
+## When the archive cannot be read
+
+`on_store_error` decides what the reuse rule does when reading the archive throws — a dropped
+table, an unreachable connection:
+
+| Value | Behaviour |
+|---|---|
+| `fail` (default) | Refuse the change with a validation message on the field |
+| `degrade` | `report()` the exception and let the change through |
+
+```php
+// config/laranail/password.php
+'on_store_error' => env('LARANAIL_PASSWORD_ON_STORE_ERROR', 'fail'),
+```
+
+`fail` is a security decision, not a preference: a password change is a security operation, and
+letting a possibly reused password through because a table was unreachable is the worse error.
+Choose `degrade` only where an unreachable archive must not block a reset.
+
+Either way the exception does not reach the user as a 500. That is neither of the two answers, and
+it tells whoever is submitting that the reuse check did not run.
+
+An unrecognised value reads as `fail`. A misspelled `degrade` therefore errs toward refusing
+rather than toward allowing — and because the setting is an enum internally
+(`UnreadableHistory`), code that sets it cannot misspell it at all.
+
 ---
 
 [← Docs index](../../README.md#documentation)

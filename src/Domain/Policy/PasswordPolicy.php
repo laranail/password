@@ -38,6 +38,7 @@ final readonly class PasswordPolicy
         public int $minimumLength = 12,
         ?Keep $keep = null,
         public ?DateInterval $maximumAge = null,
+        public UnreadableHistory $unreadableHistory = UnreadableHistory::Refuse,
     ) {
         if ($minimumScore < Score::MINIMUM || $minimumScore > Score::MAXIMUM) {
             throw InvalidPasswordRecipe::scoreOutOfRange($minimumScore);
@@ -51,22 +52,22 @@ final readonly class PasswordPolicy
 
     public function withMinimumScore(int $score): self
     {
-        return new self($score, $this->minimumLength, $this->keep, $this->maximumAge);
+        return new self($score, $this->minimumLength, $this->keep, $this->maximumAge, $this->unreadableHistory);
     }
 
     public function withMinimumLength(int $length): self
     {
-        return new self($this->minimumScore, $length, $this->keep, $this->maximumAge);
+        return new self($this->minimumScore, $length, $this->keep, $this->maximumAge, $this->unreadableHistory);
     }
 
     public function withKeep(Keep $keep): self
     {
-        return new self($this->minimumScore, $this->minimumLength, $keep, $this->maximumAge);
+        return new self($this->minimumScore, $this->minimumLength, $keep, $this->maximumAge, $this->unreadableHistory);
     }
 
     public function withMaximumAge(?DateInterval $maximumAge): self
     {
-        return new self($this->minimumScore, $this->minimumLength, $this->keep, $maximumAge);
+        return new self($this->minimumScore, $this->minimumLength, $this->keep, $maximumAge, $this->unreadableHistory);
     }
 
     /** Whether reuse of previous passwords is refused at all. */

@@ -73,6 +73,25 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | What the reuse rule does when the archive cannot be read
+    |--------------------------------------------------------------------------
+    |
+    | 'fail' (the default) FAILS CLOSED: the change is refused with a validation
+    | message. A password change is a security operation, and letting a possibly
+    | reused password through because a table was unreachable is the worse error.
+    |
+    | 'degrade' opts into availability: the exception is report()ed and the rule
+    | passes. Choose it only where an unreachable archive must not block a reset.
+    |
+    | Either way the exception never reaches the user as a 500: that is neither
+    | of the two answers, and it tells an attacker the check did not run.
+    |
+    */
+
+    'on_store_error' => env('LARANAIL_PASSWORD_ON_STORE_ERROR', 'fail'),
+
     'user_inputs' => [],
 
     /*

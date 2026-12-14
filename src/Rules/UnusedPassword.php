@@ -5,22 +5,28 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Password\Rules;
 
 use Closure;
+use Throwable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Simtabi\Laranail\Password\Domain\ValueObjects\Keep;
 use Simtabi\Laranail\Password\Domain\Policy\PasswordPolicy;
 use Simtabi\Laranail\Password\Domain\Services\ReuseChecker;
+use Simtabi\Laranail\Password\Domain\Policy\UnreadableHistory;
 use Simtabi\Laranail\Password\Domain\Exceptions\MissingPasswordSubject;
 
 /**
  * Refuses a password the account has used before — its current one included.
  *
  * ```php
- * 'password' => ['required', (new UnusedPassword())->for($user)],              // reset
- * 'password' => ['required', new UnusedPassword()],                            // signed in
- * 'password' => ['required', (new UnusedPassword())->forNewAccount()],         // registration
+ * 'password' => ['required', app(UnusedPassword::class)->for($user)],          // reset
+ * 'password' => ['required', app(UnusedPassword::class)],                      // signed in
+ * 'password' => ['required', app(UnusedPassword::class)->forNewAccount()],     // registration
  * ```
+ *
+ * Resolved from the container, never constructed: it takes a reuse checker, an auth factory
+ * and the shared policy. Each resolution is a fresh instance, so `->for()` on one rule cannot
+ * leak into another in the same request.
  *
  * **The account is never read from the submitted data, and that is the fix.** The rule
  * this replaces resolved its subject with
@@ -104,7 +110,24 @@ final class UnusedPassword implements ValidationRule
             throw MissingPasswordSubject::forReuseCheck();
         }
 
-        if ($this->reuse->usedBefore($user, $value, $this->keep ?? $this->policy->keep)) {
+        try {
+            $used = $this->reuse->usedBefore($user, $value, $this->keep ?? $this->policy->keep);
+        } catch (Throwable $exception) {
+            // Neither branch lets the exception reach the user as a 500. A 500 is not one of
+            // the two answers this rule can give, and it tells whoever is submitting that the
+            // reuse check did not run.
+            if ($this->policy->unreadableHistory === UnreadableHistory::Allow) {
+                report($exception);
+
+                return;
+            }
+
+            $fail('laranail/password::validation.unavailable')->translate();
+
+            return;
+        }
+
+        if ($used) {
             $fail('laranail/password::validation.already_used')->translate();
         }
     }

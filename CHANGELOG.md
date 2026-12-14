@@ -35,6 +35,11 @@ generator that produces one read the same `PasswordPolicy`. See
 - `Tenancy\ColumnTenantResolver`, replacing the retired `UserColumnTenantResolver`: reads the
   tenant off the account's own column.
 
+- `on_store_error` (`fail` by default) and `Domain\Policy\UnreadableHistory`: an archive that
+  cannot be read refuses the change with a validation message, or degrades on request. Restored
+  from the package this replaces, where it was an explicit owner decision; the merge had dropped
+  both branches, so the exception escaped as a 500.
+
 ### Fixed
 - `TenantResolver::currentTenantId()` now receives the account being written about. It read
   ambient request context before, so an administrator resetting another person's password

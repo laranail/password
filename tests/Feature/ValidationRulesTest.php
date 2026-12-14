@@ -10,9 +10,13 @@ use Simtabi\Laranail\Password\Rules\StrongPassword;
 use Simtabi\Laranail\Password\Rules\UnusedPassword;
 use Simtabi\Laranail\Password\Domain\ValueObjects\Keep;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
+use Simtabi\Laranail\Password\Domain\Policy\PasswordPolicy;
+use Simtabi\Laranail\Password\Domain\Policy\UnreadableHistory;
+use Simtabi\Laranail\Password\Domain\Contracts\HistoryRepository;
 use Simtabi\Laranail\Password\Domain\ValueObjects\HashedPassword;
 use Simtabi\Laranail\Password\Domain\ValueObjects\PasswordOrigin;
 use Simtabi\Laranail\Password\Domain\Exceptions\MissingPasswordSubject;
+use Simtabi\Laranail\Password\Tests\Fixtures\ThrowingHistoryRepository;
 
 /*
 |--------------------------------------------------------------------------
@@ -174,4 +178,64 @@ it('checks the signed-in account when no subject is given', function (): void {
     $this->actingAs($user);
 
     expect(validate($previous, app(UnusedPassword::class)->keeping(5)))->toBeFalse();
+});
+
+/*
+|--------------------------------------------------------------------------
+| An unreadable archive is answered, not thrown
+|--------------------------------------------------------------------------
+|
+| Restored from the package this replaces, which made it an explicit decision: a password
+| change is a security operation, so an archive that cannot be read refuses the change
+| rather than waving it through. `degrade` is the opt-out, for an install where an
+| unreachable archive must not block a reset.
+|
+| The merge had dropped both branches, so the exception escaped as a 500 -- which is
+| neither answer, and tells whoever is submitting that the check did not run.
+|
+*/
+
+it('refuses the change when the archive cannot be read', function (): void {
+    // keep must be non-zero or the archive is never read: inArchive() short-circuits on
+    // Keep::none(), so with the default keep of 0 nothing would throw and this test would
+    // pass for the wrong reason.
+    config()->set('laranail.password.policy.keep', 5);
+    app()->instance(HistoryRepository::class, new ThrowingHistoryRepository);
+
+    $user = User::query()->create(['name' => 'X', 'email' => 'unreadable@example.test', 'password' => bcrypt('current')]);
+
+    $validator = Validator::make(
+        ['password' => TestCredentials::password('typed')],
+        ['password' => [app(UnusedPassword::class)->for($user)]],
+    );
+
+    expect($validator->passes())->toBeFalse()
+        ->and($validator->errors()->first('password'))->toContain('cannot be checked');
+});
+
+it('lets the change through when the install opts into degrading', function (): void {
+    // Set through config, not by binding a policy: this is the path a consumer actually
+    // uses, so it tests the provider's reading of the key as well as the rule's branch.
+    // Password::usePolicy() would not do -- the rule resolves PasswordPolicy from the
+    // container itself, so a policy set on the manager never reaches it.
+    config()->set('laranail.password.policy.keep', 5);
+    config()->set('laranail.password.on_store_error', 'degrade');
+    app()->instance(HistoryRepository::class, new ThrowingHistoryRepository);
+
+    $user = User::query()->create(['name' => 'Y', 'email' => 'degrade@example.test', 'password' => bcrypt('current')]);
+
+    // Passing means the rule called $fail zero times against an archive that throws on
+    // every read. Its companion above is the control: same repository, same keep, and it
+    // must fail -- otherwise both would pass for want of the archive being touched at all.
+    expect(validate(TestCredentials::password('typed'), app(UnusedPassword::class)->for($user)))->toBeTrue();
+});
+
+it('reads an unrecognised setting as the safe branch', function (): void {
+    // A typo must not resolve to "let it through". fromConfig() falls back to Refuse,
+    // so the configured behaviour is never silently inverted.
+    expect(UnreadableHistory::fromConfig('degrade'))->toBe(UnreadableHistory::Allow)
+        ->and(UnreadableHistory::fromConfig('fail'))->toBe(UnreadableHistory::Refuse)
+        ->and(UnreadableHistory::fromConfig('Degrade'))->toBe(UnreadableHistory::Refuse)
+        ->and(UnreadableHistory::fromConfig(null))->toBe(UnreadableHistory::Refuse)
+        ->and(UnreadableHistory::fromConfig(['degrade']))->toBe(UnreadableHistory::Refuse);
 });

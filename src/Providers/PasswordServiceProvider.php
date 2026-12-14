@@ -34,6 +34,7 @@ use Simtabi\Laranail\Package\Tools\Database\GuardedOperation;
 use Simtabi\Laranail\Package\Tools\Listeners\GuardMigrations;
 use Simtabi\Laranail\Password\Domain\Contracts\PasswordScorer;
 use Simtabi\Laranail\Password\Domain\Contracts\TenantResolver;
+use Simtabi\Laranail\Password\Domain\Policy\UnreadableHistory;
 use Simtabi\Laranail\Password\Domain\Services\PasswordFactory;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Simtabi\Laranail\Password\Domain\Contracts\StateRepository;
@@ -201,6 +202,9 @@ class PasswordServiceProvider extends PackageServiceProvider
                 maximumAge: is_numeric($days) && (int) $days > 0
                     ? new DateInterval('P' . (int) $days . 'D')
                     : null,
+                unreadableHistory: UnreadableHistory::fromConfig(
+                    $config->get('laranail.password.on_store_error'),
+                ),
             );
         });
     }
