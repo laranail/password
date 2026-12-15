@@ -5,9 +5,21 @@ on:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
       - "v[0-9]+.[0-9]+.[0-9]+-*"
+  # A tag fires this once and only once. If that run is refused -- Actions locked for
+  # billing, a runner outage -- nothing re-fires it, and the tag cannot be pushed again
+  # because release tags are final. Without this input the release for that tag could
+  # only ever be made by hand.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing tag to release, e.g. v0.1.0"
+        required: true
+        type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Keyed on the tag, not the ref: a dispatch and a tag push for the same version are the
+  # same release, and two of them publishing at once is the thing to prevent.
+  group: ${{ github.workflow }}-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -18,15 +30,22 @@ jobs:
     permissions:
       contents: write
 
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+
     steps:
       - uses: actions/checkout@v7
+        with:
+          # On a dispatch the default ref is the branch, so the release would be built
+          # from main rather than from the tag it names.
+          ref: ${{ inputs.tag || github.ref_name }}
 
       # The release body IS the CHANGELOG section for this version — a
       # release without a real description is incomplete (org standard).
       - name: Extract changelog section
         id: changelog
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${TAG#v}"
           awk -v ver="${VERSION%%-*}" '
             $0 ~ "^## (\\[)?(v)?"ver"([] ]|$)" { grab = 1; next }
             grab && /^## / { exit }
@@ -52,12 +71,12 @@ jobs:
           # laranail/validation-js on 2026-11-08, whose release had to be published by hand.
           # A tag with a suffix (-rc.N) is a pre-release and never becomes Latest.
           pre=(--prerelease=false)
-          case "$GITHUB_REF_NAME" in *-*) pre=(--prerelease --latest=false) ;; esac
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --draft=false "${pre[@]}" --notes-file release-body.md
+          case "$TAG" in *-*) pre=(--prerelease --latest=false) ;; esac
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --draft=false "${pre[@]}" --notes-file release-body.md
           else
-            gh release create "$GITHUB_REF_NAME" "${pre[@]}" \
-              --title "$GITHUB_REF_NAME" \
+            gh release create "$TAG" "${pre[@]}" \
+              --title "$TAG" \
               --notes-file release-body.md \
               --generate-notes
           fi
