@@ -23,6 +23,63 @@ abstract class TestCase extends IsolatedTestCase
     use AssertsNoLiteralCredentials;
     use AssertsRegisteredNames;
 
+    /**
+     * The connection the suite runs on: SQLite in memory by default, a real engine when
+     * `DB_CONNECTION` names one.
+     *
+     * Phase 4 of the merge plan asks for the migrations up and down on SQLite, MySQL and
+     * PostgreSQL, and the harness had no seam for it: the driver was written into
+     * `defineEnvironment`, so the two engine legs could not run at all. SQLite stays the
+     * default, so a run with no variables set behaves exactly as before.
+     *
+     * The engine matters here rather than being a formality. These tables carry a string
+     * account key and a morph written out by hand, and SQLite accepts column shapes the other
+     * two refuse -- the package this replaces could not store a row for a UUID-keyed account
+     * and failed silently on SQLite while doing it.
+     *
+     * @param string|null $database a different database on the same engine, for the
+     *                              connection tests; null uses the suite's own.
+     *
+     * @return array<string, mixed>
+     */
+    public static function databaseConnectionConfig(?string $database = null): array
+    {
+        $driver = getenv('DB_CONNECTION') ?: 'sqlite';
+
+        if ($driver === 'sqlite') {
+            return [
+                'driver' => 'sqlite',
+                // A file rather than :memory: for a second connection -- two in-memory
+                // handles are two different databases, which is the thing the connection
+                // tests exist to tell apart.
+                'database' => $database === null
+                    ? ':memory:'
+                    : (tempnam(sys_get_temp_dir(), 'laranail-password-') ?: ''),
+                'prefix'                  => '',
+                'foreign_key_constraints' => true,
+            ];
+        }
+
+        $name = getenv('DB_DATABASE') ?: 'laranail_password';
+
+        return [
+            'driver'   => $driver,
+            'host'     => getenv('DB_HOST') ?: '127.0.0.1',
+            'port'     => getenv('DB_PORT') ?: ($driver === 'pgsql' ? '5432' : '3306'),
+            'database' => $database === null ? $name : $name . '_' . $database,
+            'username' => getenv('DB_USERNAME') ?: 'root',
+            'password' => getenv('DB_PASSWORD') ?: '',
+            'prefix'   => '',
+            'charset'  => $driver === 'pgsql' ? 'utf8' : 'utf8mb4',
+        ];
+    }
+
+    /** The driver the suite was asked to run on, so a leg can assert it got it. */
+    public static function requestedDriver(): string
+    {
+        return getenv('DB_CONNECTION') ?: 'sqlite';
+    }
+
     /** @return list<class-string> */
     protected function getPackageProviders($app): array
     {
@@ -40,12 +97,7 @@ abstract class TestCase extends IsolatedTestCase
         $config->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
 
         $config->set('database.default', 'testing');
-        $config->set('database.connections.testing', [
-            'driver'                  => 'sqlite',
-            'database'                => ':memory:',
-            'prefix'                  => '',
-            'foreign_key_constraints' => true,
-        ]);
+        $config->set('database.connections.testing', static::databaseConnectionConfig());
 
         // The app's own user model, which the commands read from the framework's auth
         // config rather than from a key of ours.
@@ -60,6 +112,15 @@ abstract class TestCase extends IsolatedTestCase
 
     protected function defineDatabaseMigrations(): void
     {
+        // A real engine keeps its tables between tests; `:memory:` SQLite does not, and the
+        // suite was written against that. Without this the second test reaches a `users`
+        // table that already carries `tenant_id` and dies on a duplicate column -- which is
+        // exactly what the first PostgreSQL run did, 123 of 124 cases, while reporting
+        // nothing about the engine being the cause.
+        if (static::requestedDriver() !== 'sqlite') {
+            Schema::dropAllTables();
+        }
+
         $this->loadLaravelMigrations();
 
         // A tenanted application carries its own tenant column; the framework's users
