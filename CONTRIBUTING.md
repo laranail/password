@@ -17,6 +17,30 @@ There is no host application to click through. The package is exercised through
 [Orchestra Testbench](https://packages.tools/testbench), which boots a Laravel kernel at test
 time. Run Artisan through `vendor/bin/testbench`, never `php artisan`.
 
+## The database engines
+
+`composer test` runs on SQLite in memory, which is fast and is not the whole story. These two
+tables carry a string account key and a morph written out by hand, and SQLite accepts column
+shapes MySQL and PostgreSQL refuse -- the package this replaces could not store a row for a
+UUID-keyed account, and on SQLite it failed without saying so.
+
+Point the suite at a real engine with the standard variables. The harness reads them in one
+place and defaults to SQLite, so a run with none set behaves exactly as it always did:
+
+```bash
+DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=5432 \
+  DB_DATABASE=laranail_password DB_USERNAME=postgres DB_PASSWORD=secret vendor/bin/pest
+```
+
+Two databases are needed on the engine: `DB_DATABASE`, and `DB_DATABASE_store` for the
+connection tests, which exist to tell "wrote to the other connection" apart from "wrote
+nowhere". CI's `engines` job creates both.
+
+`tests/Feature/EngineLegTest.php` asserts the suite is on the engine the variables name. It is
+there because the failure that costs most is the one that reports success: a leg that quietly
+fell back to SQLite would report a green MySQL run having tested nothing MySQL does
+differently.
+
 ## The checks
 
 Run all three before opening a pull request. CI runs the same ones.

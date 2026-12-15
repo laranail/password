@@ -71,3 +71,83 @@ jobs:
 
       - name: Run tests
         run: vendor/bin/pest --ci
+
+  # The engine legs. These two tables carry a string account key and a morph written out by
+  # hand, and SQLite accepts column shapes MySQL and PostgreSQL refuse -- the package this
+  # replaces could not store a row for a UUID-keyed account and, on SQLite, failed without
+  # saying so. The matrix above is SQLite only, so without this job the guarantee those
+  # tables exist for is never tested anywhere.
+  #
+  # One job rather than a fourth matrix dimension: the dimension would multiply 8 cells into
+  # 24 to re-run, on two more engines, the hundred-odd cases that have nothing to do with the
+  # database. One PHP, one OS, both engines.
+  engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: pgsql
+            port: 5432
+          - engine: mysql
+            port: 3306
+
+    name: PHP 8.5 - ${{ matrix.engine }}
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          # A throwaway for a service container, which GitHub starts before any step runs, so
+          # it cannot come from a generator. Used nowhere else.
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: laranail_password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: laranail_password
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping" --health-interval 10s --health-timeout 5s --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          extensions: dom, curl, libxml, mbstring, zip, fileinfo, pdo_mysql, pdo_pgsql
+          coverage: none
+
+      - name: Drop cached laranail archives
+        shell: bash
+        run: rm -rf "$(composer config cache-files-dir)/laranail"
+
+      - name: Install dependencies
+        run: composer update --prefer-stable --prefer-dist --no-interaction
+
+      # The second database the connection tests write to, so "wrote to the other connection"
+      # can be told apart from "wrote nowhere".
+      - name: Create the second database
+        run: |
+          if [ "${{ matrix.engine }}" = pgsql ]; then
+            PGPASSWORD=secret psql -h 127.0.0.1 -U postgres -c 'CREATE DATABASE laranail_password_store;'
+          else
+            mysql -h 127.0.0.1 -u root -e 'CREATE DATABASE laranail_password_store;'
+          fi
+
+      - name: Run tests on ${{ matrix.engine }}
+        env:
+          DB_CONNECTION: ${{ matrix.engine }}
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ matrix.port }}
+          DB_DATABASE: laranail_password
+          DB_USERNAME: ${{ matrix.engine == 'pgsql' && 'postgres' || 'root' }}
+          DB_PASSWORD: ${{ matrix.engine == 'pgsql' && 'secret' || '' }}
+        run: vendor/bin/pest --ci

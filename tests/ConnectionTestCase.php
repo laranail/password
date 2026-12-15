@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\Password\Tests;
 
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Contracts\Config\Repository;
 
 /**
@@ -20,6 +21,24 @@ use Illuminate\Contracts\Config\Repository;
  */
 abstract class ConnectionTestCase extends TestCase
 {
+    /**
+     * The second database keeps its rows between tests on a real engine, and the parent only
+     * clears the default connection.
+     *
+     * Found by running this leg: the archive count read 5 where the case asserts 1, because
+     * four earlier tests had written to the same PostgreSQL database and nothing cleared it.
+     * On `:memory:` SQLite both databases vanish with the process, so the suite never needed
+     * this and the gap only shows on the engines the tables actually ship against.
+     */
+    protected function defineDatabaseMigrations(): void
+    {
+        if (static::requestedDriver() !== 'sqlite') {
+            Schema::connection('password_store')->dropAllTables();
+        }
+
+        parent::defineDatabaseMigrations();
+    }
+
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);
@@ -27,15 +46,10 @@ abstract class ConnectionTestCase extends TestCase
         /** @var Repository $config */
         $config = $app['config'];
 
-        // A file on disk rather than :memory: — two in-memory SQLite handles are two
-        // different databases, so a shared file is the only way to tell "wrote to the other
-        // connection" apart from "wrote nowhere".
-        $config->set('database.connections.password_store', [
-            'driver'                  => 'sqlite',
-            'database'                => tempnam(sys_get_temp_dir(), 'laranail-password-') ?: '',
-            'prefix'                  => '',
-            'foreign_key_constraints' => true,
-        ]);
+        // A second database on the same engine. On SQLite that is a file rather than
+        // :memory:, because two in-memory handles are two different databases, which is
+        // the only way to tell "wrote to the other connection" apart from "wrote nowhere".
+        $config->set('database.connections.password_store', static::databaseConnectionConfig('store'));
 
         $config->set('laranail.password.connection', 'password_store');
     }

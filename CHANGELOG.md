@@ -7,6 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The suite runs on MySQL and PostgreSQL, not only SQLite. The harness reads `DB_CONNECTION`
+  and the usual `DB_*` variables in one place and still defaults to SQLite, CI gains an
+  `engines` job covering both, and `tests/Feature/EngineLegTest.php` asserts the suite is on
+  the engine it was asked for -- a leg that fell back to SQLite would report a green MySQL run
+  having tested nothing MySQL does differently.
+- `tests/Feature/MigrationRollbackTest.php` runs `migrate:rollback` and asserts both tables
+  are dropped. Both migrations shipped a `down()` that nothing had ever run.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added
