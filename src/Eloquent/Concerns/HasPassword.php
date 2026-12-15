@@ -180,6 +180,24 @@ trait HasPassword
     }
 
     /**
+     * Drop everything but the newest $keep archived passwords for this account.
+     *
+     * Recording a change prunes already, so this is for after a policy change: an
+     * application that lowered `keep` from 10 to 5 has accounts holding ten rows until
+     * each one next changes their password. `laranail::password.prune` sweeps the whole
+     * estate; this is the one-account form.
+     *
+     * @return int The number of rows removed.
+     */
+    public function prunePasswordHistory(Keep|int|null $keep = null): int
+    {
+        return $this->passwordManager()->prune(
+            $this,
+            is_int($keep) ? Keep::of($keep) : $keep,
+        );
+    }
+
+    /**
      * The one service-location call in this package, and the only one it can be.
      *
      * An Eloquent model is constructed by the framework from a database row, so a trait on

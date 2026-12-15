@@ -40,7 +40,27 @@ generator that produces one read the same `PasswordPolicy`. See
   from the package this replaces, where it was an explicit owner decision; the merge had dropped
   both branches, so the exception escaped as a 500.
 
+- `tenancy.resolver` and `tenancy.user_column`, restored from the package this replaces: the
+  tenant resolver is selected from config again, and `ColumnTenantResolver` is given its
+  column. It shipped with a constructor argument nothing could set.
+- `word_list`, and `PassphraseBuilder::wordList()` for one chain: a custom passphrase
+  vocabulary, per application or per call.
+- `HasPassword::prunePasswordHistory()`, the one-account form of the prune command.
+- `resources/data/eff-large-wordlist.LICENSE` and `docs/credits.md`, carrying the EFF
+  wordlist's CC-BY 3.0 US attribution and modification notice. The merge dropped the credits
+  file while the licensed list kept shipping -- and both retired packages export-ignored
+  their `CREDITS.md` and `docs/` alike, so neither ever shipped attribution with the dist at
+  all. The notice now sits beside the file it covers, where the archive carries it.
+- `notReused(newAccount: true)` on the fluent bridge, for a registration form that has no
+  account to check against.
+- `guard.migrate.guarded` reads `LARANAIL_PASSWORD_MIGRATE_GUARDED`, and both guard blocks
+  document their `environments` override.
+
 ### Fixed
+- Both models now read `connection`. The migrations created the tables on the configured
+  connection and the recorder opened its transaction there, while the models resolved the
+  application default — so on any install that set the key, the first password change wrote
+  to a database with no such table, and the two-table write was in no transaction at all.
 - `TenantResolver::currentTenantId()` now receives the account being written about. It read
   ambient request context before, so an administrator resetting another person's password
   stamped their own tenant onto that person's row and a later tenant purge missed it.

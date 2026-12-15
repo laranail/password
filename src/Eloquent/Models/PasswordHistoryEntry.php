@@ -41,6 +41,17 @@ final class PasswordHistoryEntry extends Model
      */
     private static ?string $tableName = null;
 
+    /**
+     * The connection both of this package's tables live on, or null for the default.
+     *
+     * Same lifetime and same reason as $tableName. This has to exist: the recorder opens
+     * its transaction on the connection the provider reads from this very key, so a model
+     * that resolved the default instead would be written to outside that transaction --
+     * the two-table write would not be atomic, and the rows would be in a database the
+     * configured connection never sees.
+     */
+    private static ?string $connectionName = null;
+
     protected $fillable = [
         'user_type',
         'user_id',
@@ -64,9 +75,19 @@ final class PasswordHistoryEntry extends Model
         self::$tableName = $table;
     }
 
+    public static function resolveConnectionUsing(?string $connection): void
+    {
+        self::$connectionName = $connection;
+    }
+
     public function getTable(): string
     {
         return self::$tableName ?? self::DEFAULT_TABLE;
+    }
+
+    public function getConnectionName(): ?string
+    {
+        return self::$connectionName ?? parent::getConnectionName();
     }
 
     /** @return MorphTo<Model, $this> */

@@ -112,6 +112,49 @@ return [
 
     /*
     |----------------------------------------------------------------------
+    | Tenancy
+    |----------------------------------------------------------------------
+    |
+    | Which tenant a row belongs to. The default resolver answers null, so every row is
+    | written with no tenant and a single-tenant application needs nothing here.
+    |
+    | ColumnTenantResolver reads the column named below off the account being written
+    | about -- not off the current request -- so an administrator resetting somebody
+    | else's password stamps that person's tenant rather than their own. Point `resolver`
+    | at your own class for anything else; it is resolved from the container, so it may
+    | take constructor dependencies.
+    |
+    */
+
+    'tenancy' => [
+
+        'resolver' => Simtabi\Laranail\Password\Tenancy\NullTenantResolver::class,
+
+        // Read by ColumnTenantResolver only, and ignored by the default resolver.
+        'user_column' => 'tenant_id',
+
+    ],
+
+    /*
+    |----------------------------------------------------------------------
+    | Passphrase vocabulary
+    |----------------------------------------------------------------------
+    |
+    | The words passphrases are drawn from. Null uses the bundled EFF large wordlist
+    | (7,776 words, about 12.9 bits each); its
+    | attribution ships beside it as resources/data/eff-large-wordlist.LICENSE.
+    |
+    | Point this at a newline-delimited file to use your own -- a localised list, or a
+    | shorter one for a product with a reading-age constraint. The loader refuses a list
+    | under 1,024 distinct words rather than quietly producing weaker passphrases, and
+    | every entropy figure the package reports is computed from the list actually loaded.
+    |
+    */
+
+    'word_list' => env('LARANAIL_PASSWORD_WORD_LIST'),
+
+    /*
+    |----------------------------------------------------------------------
     | Migration guards
     |----------------------------------------------------------------------
     |
@@ -145,8 +188,12 @@ return [
         ],
 
         'migrate' => [
-            'guarded' => false,
+            'guarded' => (bool) env('LARANAIL_PASSWORD_MIGRATE_GUARDED', false),
             'allowed' => (bool) env('LARANAIL_PASSWORD_MIGRATE_ALLOWED', false),
+
+            // Omitted for the same reason as the rollback list above, and overridden the
+            // same way.
+            // 'environments' => ['local', 'testing'],
         ],
 
     ],

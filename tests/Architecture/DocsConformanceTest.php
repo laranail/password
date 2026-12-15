@@ -20,5 +20,5 @@ it('conforms to the docs authoring standard', function (): void {
     // 20 pages. The floor is what makes this a guard rather than a glob that stopped
     // matching: a broken search reports a clean tree, and every other assertion in the
     // standard would then pass having inspected nothing. Raise it deliberately.
-    $this->assertDocsConformToStandard(dirname(__DIR__, 2), minimumPages: 20);
+    $this->assertDocsConformToStandard(dirname(__DIR__, 2), minimumPages: 22);
 });

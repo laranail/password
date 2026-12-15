@@ -92,6 +92,7 @@ More in [getting started](docs/getting-started.md), and the whole index below.
 - [Configuration](docs/configuration.md) — every key, what reads it, and what happens when it is wrong
 - [Architecture](docs/architecture.md) — the layers, why the two packages merged, and what was deliberately left out
 - [Upgrading](docs/upgrading.md) — moving off `laranail/password-tools` and `laranail/password-history`
+- [Credits](docs/credits.md) — the third-party work this package builds on
 
 ### Reference
 
@@ -109,6 +110,7 @@ More in [getting started](docs/getting-started.md), and the whole index below.
 - [Enforce a password policy](docs/recipes/enforce-a-password-policy.md)
 - [Record a password change](docs/recipes/record-a-password-change.md)
 - [Require a password change](docs/recipes/require-a-password-change.md)
+- [Use your own storage](docs/recipes/use-your-own-storage.md) — implement the two repository contracts
 - [Prune the archive](docs/recipes/prune-the-archive.md)
 - [Keep histories apart per tenant](docs/recipes/multi-tenant-histories.md)
 - [Swap the scoring engine](docs/recipes/swap-the-scoring-engine.md)

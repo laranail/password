@@ -1,0 +1,18 @@
+eff-large-wordlist.txt
+======================
+
+EFF's long wordlist for random passphrases
+(c) Electronic Frontier Foundation
+Licensed under Creative Commons Attribution 3.0 United States (CC BY 3.0 US)
+
+  Source:  https://www.eff.org/deeplinks/2018/08/dice-roll-your-passwords
+  Licence: https://creativecommons.org/licenses/by/3.0/us/
+
+MODIFICATIONS
+
+  The dice-roll index column of the original `eff_large_wordlist.txt` has been
+  removed. The 7,776 words themselves are unchanged, in the original order.
+
+This notice sits beside the file it covers, and not only in the repository's
+docs/credits.md, because the licence requires attribution to travel with the
+work and `docs/` is export-ignored from the Composer dist archive.

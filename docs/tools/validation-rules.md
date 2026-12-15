@@ -95,5 +95,20 @@ PasswordRule::make()->strength()->notReused();
 Both are registered behind `class_exists`, detected once while the provider boots rather than
 probed per call, so the dependency stays a `suggest` rather than a `require`.
 
+
+## Through the fluent builder
+
+With `laranail/validation` installed, its `password()` node gains both rules:
+
+```php
+FluentRule::password()->strength(4);
+FluentRule::password()->notReused();                      // the signed-in account
+FluentRule::password()->notReused(newAccount: true);       // a registration form
+```
+
+`notReused()` resolves the signed-in account from the guard. A registration form has no
+account to check against and says so with `newAccount: true`; without it the rule refuses
+rather than passing, because a reuse check that quietly skipped itself is the worse failure.
+
 ---
 [← Docs index](../../README.md#documentation)

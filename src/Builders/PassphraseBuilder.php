@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\Password\Builders;
 
+use Simtabi\Laranail\Password\Domain\ValueObjects\WordList;
 use Simtabi\Laranail\Password\Domain\Services\PassphraseFactory;
 use Simtabi\Laranail\Password\Domain\ValueObjects\PassphraseRecipe;
 
@@ -36,6 +37,28 @@ final readonly class PassphraseBuilder
     public function words(int $words): self
     {
         return $this->with(words: $words);
+    }
+
+    /**
+     * Draw from a different vocabulary for this chain only.
+     *
+     * The configured list (`word_list`, else the bundled EFF one) covers an application
+     * with one vocabulary. This is for the chain that needs another -- a localised list
+     * for one locale's users, a shorter one for a product with a reading-age constraint --
+     * without rebinding the container for every other caller.
+     *
+     * The entropy figure follows the list given here, because it is computed from the
+     * list actually drawn from rather than from the default.
+     */
+    public function wordList(WordList $words): self
+    {
+        return new self(
+            new PassphraseFactory($words),
+            $this->words,
+            $this->separator,
+            $this->capitalize,
+            $this->appendNumber,
+        );
     }
 
     public function separator(string $separator): self

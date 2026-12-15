@@ -214,5 +214,30 @@ raises `CouldNotGeneratePassword` instead of returning its best attempt.
 - [ ] Re-check the rollback guard's shape against [configuration](configuration.md)
 - [ ] Run your suite before deleting the old tables
 
+
+## `notReused()` on a registration form
+
+The retired package's reuse rule did nothing whenever it could not find an account, so
+`password()->notReused()` passed on a signup form — and passed just as quietly on a
+change-password form whose subject had not been set, leaving that check silently unrun.
+
+This package refuses when it has no subject, and takes the signup case explicitly:
+
+```php
+// Registration: there is no account to check against, and saying so is not a mistake.
+FluentRule::password()->notReused(newAccount: true);
+
+// Changing a password: the subject is the signed-in account, resolved from the guard.
+FluentRule::password()->notReused();
+```
+
+A registration form left on the bare `notReused()` throws `MissingPasswordSubject` rather
+than passing. That is the intended direction — a reuse check that skips itself is the
+failure worth making loud — but it is a change, and it is the one most likely to surface in
+an application that upgraded without reading this page.
+
+Outside the fluent builder, the same distinction is `app(UnusedPassword::class)->forNewAccount()`
+against `->for($user)`.
+
 ---
 [← Docs index](../README.md#documentation)

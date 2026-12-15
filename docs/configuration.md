@@ -125,5 +125,49 @@ Every value is `var_export`-serializable, so `php artisan config:cache` works. K
 — a closure in a config file throws `LogicException: Your configuration files are not
 serializable`, in production, at boot.
 
+
+## Tenancy
+
+| Key | Default | What it does |
+|---|---|---|
+| `tenancy.resolver` | `NullTenantResolver::class` | Which resolver stamps the tenant onto a row |
+| `tenancy.user_column` | `tenant_id` | The column `ColumnTenantResolver` reads |
+
+The resolver is built by the container, so your own may take constructor dependencies.
+`ColumnTenantResolver` is the exception the provider pairs with its column, because a class
+name in config carries no constructor arguments with it.
+
+`ColumnTenantResolver` reads the column off **the account being written about**, not off the
+current request. An administrator resetting somebody else's password therefore stamps that
+person's tenant rather than their own — which is what makes a later per-tenant purge correct.
+
+## Passphrase vocabulary
+
+| Key | Default | What it does |
+|---|---|---|
+| `word_list` | `null` | A newline-delimited file to draw passphrase words from |
+
+Null uses the bundled EFF large wordlist (7,776 words, about 12.9 bits each; see
+[credits](credits.md)). A list under 1,024 distinct words is refused rather than
+quietly producing weaker passphrases, and every entropy figure reported is computed from the
+list actually loaded.
+
+For one chain rather than the whole application, pass a list to the builder:
+
+```php
+Password::passphrase()->wordList(WordList::fromFile($path))->words(5)->generate();
+```
+
+## Storage connection
+
+| Key | Default | What it does |
+|---|---|---|
+| `connection` | `null` (the application default) | The connection both tables live on |
+
+One key covers three things that must agree: the migrations create the tables there, the
+models read and write there, and the recorder opens its transaction there. They have to be
+one setting — a model resolving the default while the transaction ran elsewhere would make
+the two-table write non-atomic and look for rows in a database that never held them.
+
 ---
 [← Docs index](../README.md#documentation)

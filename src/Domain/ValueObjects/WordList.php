@@ -9,6 +9,10 @@ use Simtabi\Laranail\Password\Domain\Exceptions\InvalidPasswordRecipe;
 /**
  * The words a passphrase is drawn from.
  *
+ * The bundled default is the EFF large wordlist, CC-BY 3.0 US and (c) Electronic Frontier
+ * Foundation; the notice ships beside it as
+ * resources/data/eff-large-wordlist.LICENSE, and docs/credits.md carries the full credits.
+ *
  * A value object rather than a bare array because the two facts that make a draw secure
  * — how many words there are, and that they are distinct — are properties of the list,
  * and a caller handed `array $words` has to re-establish both. `size()` is what the
@@ -20,7 +24,7 @@ final readonly class WordList
     /**
      * Below this, a passphrase is not one.
      *
-     * The EFF large list is 7,776 words (6^5, one per five dice rolls) at about 12.9
+     * The bundled EFF large list is 7,776 words (6^5, one per five dice rolls) at about 12.9
      * bits per word. A 1,000-word list gives 9.97, so four words fall from 51.7 bits to
      * 39.9 — the floor exists so a truncated or mis-parsed file fails loudly instead of
      * quietly producing weaker phrases that still look like passphrases.

@@ -28,6 +28,7 @@ use Simtabi\Laranail\Package\Tools\Database\MigrationGuard;
 use Simtabi\Laranail\Password\Domain\Policy\PasswordPolicy;
 use Simtabi\Laranail\Password\Domain\Services\ReuseChecker;
 use Simtabi\Laranail\Password\Domain\ValueObjects\WordList;
+use Simtabi\Laranail\Password\Tenancy\ColumnTenantResolver;
 use Simtabi\Laranail\Validation\Builder\Nodes\PasswordRule;
 use Simtabi\Laranail\Password\Commands\RequireChangeCommand;
 use Simtabi\Laranail\Package\Tools\Database\GuardedOperation;
@@ -138,11 +139,20 @@ class PasswordServiceProvider extends PackageServiceProvider
             );
         });
 
-        // 7,776 words, read from disk once per process.
-        $this->app->singletonIf(
-            WordList::class,
-            fn (): WordList => WordList::fromFile($this->packagePath('resources/data/eff-large-wordlist.txt')),
-        );
+        // 7,776 words, read from disk once per process. `word_list` points at a file of
+        // the application's own -- a localised vocabulary, or a shorter one -- and null
+        // means the bundled EFF list. Resolved here rather than in the factory so the read
+        // happens once and an unreadable path fails at the first use, naming the path,
+        // instead of once per generated passphrase.
+        $this->app->singletonIf(WordList::class, function (): WordList {
+            $path = $this->config()->get('laranail.password.word_list');
+
+            return WordList::fromFile(
+                is_string($path) && $path !== ''
+                    ? $path
+                    : $this->packagePath('resources/data/eff-large-wordlist.txt'),
+            );
+        });
 
         $this->app->singletonIf(PasswordFactory::class);
         $this->app->singletonIf(PassphraseFactory::class);
@@ -151,7 +161,25 @@ class PasswordServiceProvider extends PackageServiceProvider
     /** Repositories, the reuse check and the transactional recorder. */
     private function registerPersistence(): void
     {
-        $this->app->scopedIf(TenantResolver::class, NullTenantResolver::class);
+        // The resolver is named in config and built by the container, so it may take
+        // constructor dependencies. ColumnTenantResolver is the one that needs an argument
+        // -- which column to read -- and it is given the configured name here, because a
+        // class name in config carries no constructor arguments with it.
+        $this->app->scopedIf(TenantResolver::class, function (): TenantResolver {
+            $tenancy = $this->config()->get('laranail.password.tenancy');
+            $tenancy = is_array($tenancy) ? $tenancy : [];
+            $resolver = $tenancy['resolver'] ?? NullTenantResolver::class;
+            $column = $tenancy['user_column'] ?? 'tenant_id';
+
+            if ($resolver === ColumnTenantResolver::class) {
+                return new ColumnTenantResolver(is_string($column) && $column !== '' ? $column : 'tenant_id');
+            }
+
+            /** @var TenantResolver $instance */
+            $instance = $this->app->make(is_string($resolver) ? $resolver : NullTenantResolver::class);
+
+            return $instance;
+        });
         $this->app->scopedIf(HistoryRepository::class, EloquentHistoryRepository::class);
         $this->app->scopedIf(StateRepository::class, EloquentStateRepository::class);
 
@@ -232,6 +260,14 @@ class PasswordServiceProvider extends PackageServiceProvider
         PasswordStateRecord::resolveTableUsing(
             is_string($state) ? $state : PasswordStateRecord::DEFAULT_TABLE,
         );
+
+        // The same key the recorder's transaction is opened on, read once here so the two
+        // cannot disagree. They did: the transaction resolved the configured connection
+        // while the models resolved the default, so every write landed outside it.
+        $connection = $config->get('laranail.password.connection');
+
+        PasswordHistoryEntry::resolveConnectionUsing(is_string($connection) ? $connection : null);
+        PasswordStateRecord::resolveConnectionUsing(is_string($connection) ? $connection : null);
     }
 
     /**
@@ -278,10 +314,20 @@ class PasswordServiceProvider extends PackageServiceProvider
             return $this->rule($minimumScore === null ? $rule : $rule->atLeast($minimumScore));
         });
 
-        PasswordRule::macro('notReused', function (?int $keep = null) use ($container): mixed {
+        // $newAccount is the signup case, and it has to be expressible here. The rule
+        // refuses rather than passes when it cannot find a subject -- a reuse check that
+        // silently skipped would be the worse failure on a change-password form -- but a
+        // registration form has no account to check against, and that is not a mistake.
+        // The retired package no-opped for both, so a signup form was silently unchecked;
+        // this keeps the loud default and names the exception.
+        PasswordRule::macro('notReused', function (?int $keep = null, bool $newAccount = false) use ($container): mixed {
             $rule = $container->make(UnusedPassword::class);
 
-            return $this->rule($keep === null ? $rule : $rule->keeping($keep));
+            if ($keep !== null) {
+                $rule = $rule->keeping($keep);
+            }
+
+            return $this->rule($newAccount ? $rule->forNewAccount() : $rule);
         });
     }
 

@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Simtabi\Laranail\Password\Tests;
+
+use Illuminate\Contracts\Config\Repository;
+
+/**
+ * The harness for the `connection` tests: the package's tables on a named connection.
+ *
+ * Its own directory and its own case, which is the arrangement tests/Pest.php describes: a
+ * suite needing different boot-time config cannot use a beforeEach, because that runs after
+ * the application is already up and cannot affect what a provider registered while booting.
+ *
+ * The setting is applied in defineEnvironment because the provider reads it once in bootingPackage(), which is the
+ * ordering a real application has — config files load, then providers boot. A test that set
+ * it from its own body would be asserting against a static already resolved, and would fail
+ * against correct code.
+ */
+abstract class ConnectionTestCase extends TestCase
+{
+    protected function defineEnvironment($app): void
+    {
+        parent::defineEnvironment($app);
+
+        /** @var Repository $config */
+        $config = $app['config'];
+
+        // A file on disk rather than :memory: — two in-memory SQLite handles are two
+        // different databases, so a shared file is the only way to tell "wrote to the other
+        // connection" apart from "wrote nowhere".
+        $config->set('database.connections.password_store', [
+            'driver'                  => 'sqlite',
+            'database'                => tempnam(sys_get_temp_dir(), 'laranail-password-') ?: '',
+            'prefix'                  => '',
+            'foreign_key_constraints' => true,
+        ]);
+
+        $config->set('laranail.password.connection', 'password_store');
+    }
+}

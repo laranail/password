@@ -105,3 +105,34 @@ it('declares strict types in every source file', function (): void {
 
     expect($offenders)->toBe([]);
 });
+
+it('ships the wordlist attribution beside the wordlist itself', function (): void {
+    // CC-BY requires the attribution to travel with the work. docs/ is export-ignored from
+    // the Composer dist, so a notice kept only in docs/credits.md leaves the licensed file
+    // shipping to every consumer with nothing attached -- which is what both of the retired
+    // packages did, and what this guard exists to stop happening again.
+    $root = dirname(__DIR__, 2);
+    $notice = $root . '/resources/data/eff-large-wordlist.LICENSE';
+
+    expect($notice)->toBeFile();
+
+    $text = (string) file_get_contents($notice);
+
+    // The four things the licence actually requires: the holder, the licence, where it came
+    // from, and that it was changed.
+    expect($text)
+        ->toContain('Electronic Frontier Foundation')
+        ->toContain('CC BY 3.0 US')
+        ->toContain('https://www.eff.org/deeplinks/2018/08/dice-roll-your-passwords')
+        ->toContain('MODIFICATIONS');
+
+    // And it has to still be in the archive. An export-ignore on resources/ would strip the
+    // notice and the wordlist together, which fails louder; one on the notice alone would
+    // strip only the attribution, silently.
+    $attributes = (string) file_get_contents($root . '/.gitattributes');
+
+    foreach (preg_split('/\R/', $attributes) ?: [] as $line) {
+        expect($line)->not->toMatch('/^\s*resources.*export-ignore/');
+        expect($line)->not->toMatch('/eff-large-wordlist.*export-ignore/');
+    }
+});
