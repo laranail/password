@@ -158,6 +158,12 @@ final class PasswordManager
         $this->recorder->forget($user);
     }
 
+    /** Drop an account's archived hashes and keep its state, a forced change included. */
+    public function forgetHistory(Authenticatable $user): void
+    {
+        $this->history->forget($user);
+    }
+
     public function prune(Authenticatable $user, ?Keep $keep = null): int
     {
         return $this->history->prune($user, $keep ?? $this->policy->keep);

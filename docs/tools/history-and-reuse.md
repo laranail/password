@@ -80,7 +80,7 @@ and nothing would report it.
 ## Deleting
 
 A morph relation cannot cascade, so the `HasPassword` trait listens for the account's `deleted`
-event and purges both tables. Without that, an account's archived hashes outlive the account —
+event and purges both tables. A soft delete purges only the history: the state row stays, so restoring the account does not lift a forced change. A force delete removes both. Without that, an account's archived hashes outlive the account —
 and a new account reusing the key inherits them.
 
 ```php
