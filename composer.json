@@ -57,11 +57,11 @@
     "require": {
         "php": "^8.4.1 || ^8.5",
         "bjeavons/zxcvbn-php": "^1.4",
-        "illuminate/contracts": "^13.0",
-        "illuminate/database": "^13.0",
-        "illuminate/http": "^13.0",
-        "illuminate/routing": "^13.0",
-        "illuminate/support": "^13.0",
+        "illuminate/contracts": "^13.46",
+        "illuminate/database": "^13.46",
+        "illuminate/http": "^13.46",
+        "illuminate/routing": "^13.46",
+        "illuminate/support": "^13.46",
         "laranail/console": "^0.1",
         "laranail/package-tools": "^0.1.18"
     },

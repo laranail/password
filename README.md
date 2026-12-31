@@ -13,7 +13,7 @@ with the first release, not before — a badge is a claim, and four of them is n
 composer require laranail/password
 ```
 
-Requires PHP `^8.4.1 || ^8.5` and Laravel `^13.0`. laranail packages resolve through git VCS
+Requires PHP `^8.4.1 || ^8.5` and Laravel `^13.46`. laranail packages resolve through git VCS
 repositories rather than Packagist — [installation](docs/installation.md) has the
 `repositories` block your application needs.
 

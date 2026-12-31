@@ -113,7 +113,7 @@ it('teaches laranail/validation both macros, and refuses through the chain', fun
     // @credential-literal-exempt: a deliberately weak input the strength rule must reject
     expect(Validator::make(['password' => 'password'], $rules)->passes())->toBeFalse()
         ->and(Validator::make(['password' => TestCredentials::password()], $rules)->passes())->toBeTrue();
-});
+})->skip(fn (): bool => ! class_exists(PasswordRule::class), 'laranail/validation needs PHP 8.5');
 
 it('refuses a reused password through the fluent chain', function (): void {
     $user = User::query()->create([
@@ -131,7 +131,7 @@ it('refuses a reused password through the fluent chain', function (): void {
 
     expect(Validator::make(['password' => $previous], $rules)->passes())->toBeFalse()
         ->and(Validator::make(['password' => TestCredentials::password('fresh')], $rules)->passes())->toBeTrue();
-});
+})->skip(fn (): bool => ! class_exists(PasswordRule::class), 'laranail/validation needs PHP 8.5');
 
 it('lets a signup form past the reuse rule, and still refuses without that flag', function (): void {
     // The retired package no-opped whenever nobody was authenticated, so a signup form
@@ -145,4 +145,4 @@ it('lets a signup form past the reuse rule, and still refuses without that flag'
 
     expect(fn (): bool => Validator::make(['password' => TestCredentials::password()], $change)->passes())
         ->toThrow(Simtabi\Laranail\Password\Domain\Exceptions\MissingPasswordSubject::class);
-});
+})->skip(fn (): bool => ! class_exists(PasswordRule::class), 'laranail/validation needs PHP 8.5');

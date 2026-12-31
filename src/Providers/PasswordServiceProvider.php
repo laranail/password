@@ -6,6 +6,7 @@ namespace Simtabi\Laranail\Password\Providers;
 
 use DateInterval;
 use ZxcvbnPhp\Zxcvbn;
+use InvalidArgumentException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Contracts\Events\Dispatcher;
 use Simtabi\Laranail\Package\Tools\Package;
@@ -184,10 +185,11 @@ class PasswordServiceProvider extends PackageServiceProvider
         $this->app->scopedIf(StateRepository::class, EloquentStateRepository::class);
 
         // The recorder's transaction must run on the connection the repositories write to,
-        // so the binding resolves the configured one rather than whatever happens to be
-        // default. A null connection name means the application's default, which is what
-        // Eloquent uses too.
-        $this->app->scopedIf(ConnectionInterface::class, function (): ConnectionInterface {
+        // so it is given the configured one rather than whatever happens to be default. A
+        // null connection name means the application's default, which is what Eloquent uses
+        // too. Contextual, because `ConnectionInterface` is already an alias of the default
+        // connection, so a plain binding for it never took effect.
+        $this->app->when(PasswordChangeRecorder::class)->needs(ConnectionInterface::class)->give(function (): ConnectionInterface {
             $name = $this->config()->get('laranail.password.connection');
 
             return $this->app->make(ConnectionResolverInterface::class)
@@ -221,20 +223,37 @@ class PasswordServiceProvider extends PackageServiceProvider
         $this->app->scopedIf(PasswordPolicy::class, function (): PasswordPolicy {
             $config = $this->config();
 
-            $days = $config->get('laranail.password.policy.maximum_age_days');
+            $days = $this->wholeNumber('maximum_age_days', 0);
 
             return new PasswordPolicy(
-                minimumScore: $config->integer('laranail.password.policy.minimum_score', 3),
-                minimumLength: $config->integer('laranail.password.policy.minimum_length', 12),
-                keep: Keep::of($config->integer('laranail.password.policy.keep', 0)),
-                maximumAge: is_numeric($days) && (int) $days > 0
-                    ? new DateInterval('P' . (int) $days . 'D')
-                    : null,
+                minimumScore: $this->wholeNumber('minimum_score', 3),
+                minimumLength: $this->wholeNumber('minimum_length', 12),
+                keep: Keep::of($this->wholeNumber('keep', 0)),
+                maximumAge: $days > 0 ? new DateInterval('P' . $days . 'D') : null,
                 unreadableHistory: UnreadableHistory::fromConfig(
                     $config->get('laranail.password.on_store_error'),
                 ),
             );
         });
+    }
+
+    /**
+     * A numeric policy setting. Unset or empty means the default; anything else that is not
+     * a whole number is refused, because reading it as 0 would switch the check off.
+     */
+    private function wholeNumber(string $key, int $default): int
+    {
+        $value = $this->config()->get('laranail.password.policy.' . $key);
+
+        if ($value === null || $value === '') {
+            return $default;
+        }
+
+        $number = filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE);
+
+        return is_bool($value) || $number === null
+            ? throw new InvalidArgumentException("laranail.password.policy.{$key} must be a whole number.")
+            : $number;
     }
 
     /**

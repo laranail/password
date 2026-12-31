@@ -68,14 +68,29 @@ final readonly class ZxcvbnScorer implements PasswordScorer
     ];
 
     /**
-     * Scoring is super-linear in input length, and past this the answer is settled.
+     * The engine's work grows with the square of the length, so only this much is scored.
      *
-     * The cap is a denial-of-service guard, not a tuning knob: the meter endpoint and the
-     * validation rule both reach here with whatever was submitted, and a megabyte of text
-     * scored at full length is a request that never returns. A password this long is
-     * already at the ceiling, so answering on the prefix cannot lower the verdict.
+     * The cap is a denial-of-service guard: the meter endpoint and the validation rule both
+     * reach here with whatever was submitted, unauthenticated. At 4096 characters, the limit
+     * this had before, one request ran for many minutes.
+     *
+     * A prefix is scored no higher than the whole, so cutting can only make the verdict stricter.
      */
-    private const int MAX_SCORED_LENGTH = 4096;
+    private const int MAX_SCORED_LENGTH = 100;
+
+    /**
+     * The engine also runs a whole dictionary pass for every way of reading the substitution
+     * characters (`@` for a, `|` for i or l), and those multiply. The input ends before the
+     * character that would take the count past this.
+     */
+    private const int MAX_SUBSTITUTION_READINGS = 16;
+
+    /** The letters each substitution character can stand for, as the engine reads them. */
+    private const array SUBSTITUTIONS = [
+        '4' => 'a', '@' => 'a', '8' => 'b', '(' => 'c', '{' => 'c', '[' => 'c', '<' => 'c',
+        '3' => 'e', '6' => 'g', '9' => 'g', '1' => 'il', '!' => 'i', '|' => 'il', '7' => 'lt',
+        '0' => 'o', '$' => 's', '5' => 's', '+' => 't', '%' => 'x', '2' => 'z',
+    ];
 
     /**
      * @param list<string> $userInputs Site-wide values an attacker guesses first — the
@@ -91,7 +106,7 @@ final readonly class ZxcvbnScorer implements PasswordScorer
     public function score(#[SensitiveParameter] string $password, array $userInputs = []): Score
     {
         $result = $this->zxcvbn->passwordStrength(
-            mb_substr($password, 0, self::MAX_SCORED_LENGTH),
+            $this->bounded($password),
             [...$this->userInputs, ...array_values(array_filter($userInputs, is_string(...)))],
         );
 
@@ -107,6 +122,34 @@ final readonly class ZxcvbnScorer implements PasswordScorer
             suggestions: $this->keyed(is_array($rawSuggestions) ? $rawSuggestions : []),
             guessesLog10: is_numeric($guesses) && (float) $guesses > 0 ? log10((float) $guesses) : null,
         );
+    }
+
+    private function bounded(#[SensitiveParameter] string $password): string
+    {
+        $perLetter = [];
+        $seen = [];
+        $scored = '';
+
+        foreach (mb_str_split(mb_substr($password, 0, self::MAX_SCORED_LENGTH)) as $character) {
+            if (isset(self::SUBSTITUTIONS[$character]) && ! isset($seen[$character])) {
+                $next = $perLetter;
+
+                foreach (str_split(self::SUBSTITUTIONS[$character]) as $letter) {
+                    $next[$letter] = ($next[$letter] ?? 0) + 1;
+                }
+
+                if (array_product($next) > self::MAX_SUBSTITUTION_READINGS) {
+                    break;
+                }
+
+                $perLetter = $next;
+                $seen[$character] = true;
+            }
+
+            $scored .= $character;
+        }
+
+        return $scored;
     }
 
     /**

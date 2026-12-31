@@ -7,7 +7,7 @@ What `laranail/password` needs, how to resolve it, and what to publish before th
 | | |
 |---|---|
 | PHP | `^8.4.1 \|\| ^8.5` |
-| Laravel | `^13.0` |
+| Laravel | `^13.46` |
 | Database | MySQL 8, PostgreSQL 13+, SQLite 3.35+, SQL Server 2019+ — only if you record password changes |
 
 The strength rule, the scorer and both generators need no database at all. The archive and

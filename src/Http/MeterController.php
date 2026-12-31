@@ -63,9 +63,15 @@ final readonly class MeterController
             return [];
         }
 
-        return array_values(array_filter(
+        $strings = array_values(array_filter(
             $context,
             static fn (mixed $value): bool => is_string($value) && $value !== '',
         ));
+
+        // The caller chooses these, and each one becomes another dictionary the engine searches.
+        return array_map(
+            static fn (string $value): string => mb_substr($value, 0, 256),
+            array_slice($strings, 0, 10),
+        );
     }
 }

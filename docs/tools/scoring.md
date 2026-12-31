@@ -24,7 +24,7 @@ Its configured `user_inputs` are read **once**, while the provider boots, and in
 scorer. The old implementation called `config()` inside the scoring method, which is both a
 hidden dependency and a per-call read of a value that cannot change mid-request.
 
-## Score depends on length, not on the alphabet
+## Only the start of a long password is scored\n\nThe engine's work grows with the square of the length and with every combination of substitution characters, and it runs on unauthenticated forms. So it is handed at most the first 100 characters, and fewer where the substitution characters (`@`, `4`, `|`, `1` and the rest) could be read in more than 16 ways. A prefix never scores above the whole, so this can only make a verdict stricter: a long password that opens with something weak is refused, and one that packs many different symbols into its first dozen characters may be scored on those alone.\n\n## Score depends on length, not on the alphabet
 
 Measured 2026-12-14 against `bjeavons/zxcvbn-php` 1.4.2, 20 random draws per length, every draw
 identical:

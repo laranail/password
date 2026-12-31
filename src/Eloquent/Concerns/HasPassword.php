@@ -51,14 +51,19 @@ trait HasPassword
      * hashes outlive the account — and a new account that happens to reuse the key
      * inherits them.
      *
-     * Registered on `deleted`, which fires for a soft delete too. That is deliberate: a
-     * soft-deleted account can be restored, and it should come back without a password
-     * history, because the hashes are the one part of it nobody needs kept. A `forceDeleted`
-     * listener would be redundant — `deleted` already fired on the way to the soft delete.
+     * Registered on `deleted`, which fires for a soft delete too. A soft-deleted account can
+     * be restored, so only its hashes go then, and its state stays: deactivating and restoring
+     * an account must not lift a forced password change. A force delete removes both.
      */
     public static function bootHasPassword(): void
     {
         static::deleted(function (self $model): void {
+            if (method_exists($model, 'isForceDeleting') && ! $model->isForceDeleting()) {
+                $model->passwordManager()->forgetHistory($model);
+
+                return;
+            }
+
             $model->passwordManager()->forget($model);
         });
     }

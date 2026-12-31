@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Password\PasswordManager;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Simtabi\Laranail\Console\Tools\Commands\Command;
 use Illuminate\Contracts\Config\Repository as Config;
 use Simtabi\Laranail\Console\Tools\Commands\Concerns\SupportsNamespacedNames;
@@ -47,9 +48,17 @@ final class RequireChangeCommand extends Command
 
         $one = $this->option('user');
         $single = is_scalar($one) && (string) $one !== '';
+
+        // `--user="$ID"` with an unset variable asked for one account, not all of them.
+        if ($one === '') {
+            $this->error('--user was given no key. Omit it to act on every account.');
+
+            return self::FAILURE;
+        }
         $clearing = $this->option('clear') === true;
 
-        $query = $model::query();
+        // Soft-deleted accounts too: one that is restored must not come back without the reset.
+        $query = $model::query()->withoutGlobalScope(SoftDeletingScope::class);
 
         if ($single) {
             $query->whereKey((string) $one);
