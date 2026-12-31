@@ -32,7 +32,7 @@ it('requires and lifts a change on soft-deleted accounts too', function (array $
         'password' => bcrypt(TestCredentials::password()),
     ]);
     $account->delete();
-    $options = ['--model' => TrashableAccount::class, '--force' => true] + ($only === [] ? [] : ['--user' => (string) $account->getKey()]);
+    $options = ['--model' => TrashableAccount::class, '--force' => true] + ($only === [] ? [] : ['--user' => $account->getKey()]);
 
     $this->artisan('laranail::password.require-change', $options)->assertSuccessful();
     expect($account->refreshPasswordSnapshot()->passwordChangeRequired())->toBeTrue();
