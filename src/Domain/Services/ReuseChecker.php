@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\Password\Domain\Services;
 
+use RuntimeException;
 use SensitiveParameter;
 use Illuminate\Contracts\Hashing\Hasher;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -51,8 +52,19 @@ final readonly class ReuseChecker
             return false;
         }
 
-        return $this->matchesCurrent($user, $candidate)
-            || $this->inArchive($user, $candidate, $keep);
+        // A hasher set to verify the algorithm throws on a hash an earlier configuration made.
+        // That must not stop the archive from being compared, nor read as "never used".
+        try {
+            $current = $this->matchesCurrent($user, $candidate);
+        } catch (RuntimeException $exception) {
+            if ($this->inArchive($user, $candidate, $keep)) {
+                return true;
+            }
+
+            throw $exception;
+        }
+
+        return $current || $this->inArchive($user, $candidate, $keep);
     }
 
     /** Whether the candidate is the password currently in force. One verification. */
@@ -86,11 +98,21 @@ final readonly class ReuseChecker
         }
 
         $used = false;
+        $unreadable = null;
 
         foreach ($this->history->recent($user, $keep) as $hash) {
-            if ($this->hasher->check($candidate, $hash->value)) {
-                $used = true;
+            try {
+                if ($this->hasher->check($candidate, $hash->value)) {
+                    $used = true;
+                }
+            } catch (RuntimeException $exception) {
+                $unreadable = $exception;
             }
+        }
+
+        // With no match found, an entry that could not be compared leaves the answer unknown.
+        if (! $used && $unreadable instanceof RuntimeException) {
+            throw $unreadable;
         }
 
         return $used;

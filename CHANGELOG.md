@@ -29,6 +29,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `--user=` with an empty value, as `--user="$ID"` gives when the variable is unset, made `password.require-change` and `password.prune` act on every account; with `--force --clear` it lifted every forced change. It now fails.
 - The value `StrongPassword` and `UnusedPassword` validate is marked `#[SensitiveParameter]`, so a scorer or repository that throws does not put the plaintext password in the stack trace.
 - The minimum `illuminate/*` version is now 13.46: `laravel/framework` below it carries published advisories, among them ones in validation, signed URLs and Blade attribute escaping.
+- After a change of hashing algorithm with verification on, one stored hash the driver refused ended the reuse check, so with `on_store_error` set to `degrade` an older, matching password was accepted. Every entry is now compared; with no match, an entry that cannot be compared still counts as an unreadable archive.
 
 ## [0.1.0] - 2026-12-14
 
