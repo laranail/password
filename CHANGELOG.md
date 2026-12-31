@@ -28,6 +28,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Soft-deleting and restoring an account lifted a forced password change, because the soft delete dropped the state row. A soft delete now removes only the archived hashes; a force delete still removes everything. To erase a soft-deleted account's state, call `Password::forget()`.
 - `--user=` with an empty value, as `--user="$ID"` gives when the variable is unset, made `password.require-change` and `password.prune` act on every account; with `--force --clear` it lifted every forced change. It now fails.
 - The value `StrongPassword` and `UnusedPassword` validate is marked `#[SensitiveParameter]`, so a scorer or repository that throws does not put the plaintext password in the stack trace.
+- The minimum `illuminate/*` version is now 13.46: `laravel/framework` below it carries published advisories, among them ones in validation, signed URLs and Blade attribute escaping.
 
 ## [0.1.0] - 2026-12-14
 
