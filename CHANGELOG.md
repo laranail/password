@@ -26,6 +26,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A mistyped or empty `LARANAIL_PASSWORD_MINIMUM_SCORE`, `_MINIMUM_LENGTH` or `_KEEP` was cast to 0, silently switching off the strength floor, the length floor or the history check, and a mistyped `_MAXIMUM_AGE_DAYS` disabled expiry. An empty value is now the default and anything else that is not a whole number throws. If you published the config file, replace its `(int) env(...)` lines.
 - `UnusedPassword::guard('admin')` with nobody signed in on that guard checked the default guard's account instead, so the reuse rule passed or failed against the wrong history. It now throws `MissingPasswordSubject`, and reads the guard's user when the value is validated.
 - Soft-deleting and restoring an account lifted a forced password change, because the soft delete dropped the state row. A soft delete now removes only the archived hashes; a force delete still removes everything. To erase a soft-deleted account's state, call `Password::forget()`.
+- `--user=` with an empty value, as `--user="$ID"` gives when the variable is unset, made `password.require-change` and `password.prune` act on every account; with `--force --clear` it lifted every forced change. It now fails.
 
 ## [0.1.0] - 2026-12-14
 

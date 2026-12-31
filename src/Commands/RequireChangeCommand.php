@@ -47,6 +47,13 @@ final class RequireChangeCommand extends Command
 
         $one = $this->option('user');
         $single = is_scalar($one) && (string) $one !== '';
+
+        // `--user="$ID"` with an unset variable asked for one account, not all of them.
+        if ($one === '') {
+            $this->error('--user was given no key. Omit it to act on every account.');
+
+            return self::FAILURE;
+        }
         $clearing = $this->option('clear') === true;
 
         $query = $model::query();

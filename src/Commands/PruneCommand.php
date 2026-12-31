@@ -70,6 +70,13 @@ final class PruneCommand extends Command
         $one = $this->option('user');
         $single = is_scalar($one) && (string) $one !== '';
 
+        // `--user="$ID"` with an unset variable asked for one account, not all of them.
+        if ($one === '') {
+            $this->error('--user was given no key. Omit it to act on every account.');
+
+            return self::FAILURE;
+        }
+
         // No is_numeric() gate. The key is passed through as given, so a UUID, a ULID and
         // an integer all filter correctly — and a key that matches nothing prunes nothing,
         // rather than falling through to the whole table.
