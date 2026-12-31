@@ -31,6 +31,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The minimum `illuminate/*` version is now 13.46: `laravel/framework` below it carries published advisories, among them ones in validation, signed URLs and Blade attribute escaping.
 - After a change of hashing algorithm with verification on, one stored hash the driver refused ended the reuse check, so with `on_store_error` set to `degrade` an older, matching password was accepted. Every entry is now compared; with no match, an entry that cannot be compared still counts as an unreadable archive.
 - `password.require-change` skipped soft-deleted accounts, so one restored after an incident reset did not have to change its password. It now includes them, when setting and clearing.
+- A policy set with `Password::usePolicy()` reached the manager but not `StrongPassword` or `UnusedPassword`, which went on enforcing the configured one. It now applies to both, for the rest of the request.
 
 ## [0.1.0] - 2026-12-14
 

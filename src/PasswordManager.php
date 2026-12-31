@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\Password;
 
+use Illuminate\Contracts\Container\Container;
 use DateInterval;
 use SensitiveParameter;
 use Carbon\CarbonImmutable;
@@ -48,6 +49,7 @@ final class PasswordManager
         private readonly HistoryRepository $history,
         private readonly StateRepository $state,
         private PasswordPolicy $policy,
+        private readonly ?Container $container = null,
     ) {}
 
     /**
@@ -81,7 +83,7 @@ final class PasswordManager
     }
 
     /**
-     * Replace the policy for the rest of this process.
+     * Replace the policy for the rest of this request or job, for the validation rules too.
      *
      * For a consumer whose policy comes from somewhere config cannot reach — a database
      * row, a licence tier. Process-lifetime, so never call it with anything derived from
@@ -92,6 +94,9 @@ final class PasswordManager
     public function usePolicy(PasswordPolicy $policy): void
     {
         $this->policy = $policy;
+
+        // The rules resolve the policy from the container, not from this object.
+        $this->container?->instance(PasswordPolicy::class, $policy);
     }
 
     /** Whether the account has used this password before — its current one included. */
