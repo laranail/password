@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 use Simtabi\Laranail\Password\Domain\ValueObjects\Keep;
+use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 use Simtabi\Laranail\Password\Eloquent\Concerns\HasPassword;
 use Simtabi\Laranail\Password\Domain\ValueObjects\HashedPassword;
 

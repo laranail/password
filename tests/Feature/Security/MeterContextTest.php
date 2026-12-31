@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
-use Simtabi\Laranail\Password\Facades\Password;
-use Illuminate\Contracts\Translation\Translator;
 use Simtabi\Laranail\Password\PasswordManager;
+use Illuminate\Contracts\Translation\Translator;
 use Simtabi\Laranail\Password\Http\MeterController;
 use Simtabi\Laranail\Password\Domain\ValueObjects\Score;
 use Simtabi\Laranail\Password\Domain\Contracts\PasswordScorer;

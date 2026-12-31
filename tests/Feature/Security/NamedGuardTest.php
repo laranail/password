@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Validator;
+use Simtabi\Laranail\Password\Tests\Fixtures\User;
+use Simtabi\Laranail\Password\Rules\UnusedPassword;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 use Simtabi\Laranail\Password\Domain\Exceptions\MissingPasswordSubject;
-use Simtabi\Laranail\Password\Rules\UnusedPassword;
-use Simtabi\Laranail\Password\Tests\Fixtures\User;
 
 /**
  * Naming a guard must never fall back to whoever is signed in on the default one.

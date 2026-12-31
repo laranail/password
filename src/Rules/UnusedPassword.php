@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Password\Rules;
 
 use Closure;
-use SensitiveParameter;
 use Throwable;
+use SensitiveParameter;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;

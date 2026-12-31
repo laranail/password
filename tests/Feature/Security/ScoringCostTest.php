@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Facades\Validator;
-use Simtabi\Laranail\Password\Rules\StrongPassword;
-use Simtabi\Laranail\Password\Scorers\ZxcvbnScorer;
 use ZxcvbnPhp\Zxcvbn;
+use Simtabi\Laranail\Password\Scorers\ZxcvbnScorer;
 
 /**
  * The engine's work grows with the square of the length and with every way of reading the
@@ -19,6 +17,11 @@ function recordingEngine(): Zxcvbn
     {
         public string $scored = '';
 
+        /**
+         * @param array<array-key, mixed> $userInputs
+         *
+         * @return array<string, mixed>
+         */
         public function passwordStrength(string $password, array $userInputs = []): array
         {
             $this->scored = $password;
@@ -53,8 +56,8 @@ it('hands the engine no more than a bounded amount of work', function (string $p
         ->and(substitutionReadings($engine->scored))->toBeLessThanOrEqual(16)
         ->and(str_starts_with($password, $engine->scored))->toBeTrue();
 })->with([
-    'very long'                    => [str_repeat('abcdefgh', 512)],
-    'dense with substitutions'     => [str_repeat('4@8({[<369!1|7$50+%2', 10)],
+    'very long'                => [str_repeat('abcdefgh', 512)],
+    'dense with substitutions' => [str_repeat('4@8({[<369!1|7$50+%2', 10)],
 ]);
 
 it('scores an ordinary password whole', function (): void {

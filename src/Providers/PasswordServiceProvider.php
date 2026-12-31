@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Password\Providers;
 
 use DateInterval;
-use InvalidArgumentException;
 use ZxcvbnPhp\Zxcvbn;
+use InvalidArgumentException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Contracts\Events\Dispatcher;
 use Simtabi\Laranail\Package\Tools\Package;

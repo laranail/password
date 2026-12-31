@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
-use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 use Simtabi\Laranail\Password\Tests\Fixtures\User;
+use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 
 /**
  * `--user="$ID"` with an empty variable must not mean every account.
