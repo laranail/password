@@ -43,6 +43,8 @@ final class UnusedPassword implements ValidationRule
 {
     private ?Authenticatable $user = null;
 
+    private ?string $guardName = null;
+
     private bool $newAccount = false;
 
     private ?Keep $keep = null;
@@ -57,6 +59,7 @@ final class UnusedPassword implements ValidationRule
     public function for(Authenticatable $user): self
     {
         $this->user = $user;
+        $this->guardName = null;
 
         return $this;
     }
@@ -82,10 +85,15 @@ final class UnusedPassword implements ValidationRule
         return $this;
     }
 
-    /** Check against a named guard's user rather than the default one. */
+    /**
+     * Check against a named guard's user rather than the default one. The user is read when the
+     * value is validated, and nobody signed in on that guard is an error, never a reason to
+     * check the default guard's account instead.
+     */
     public function guard(string $guard): self
     {
-        $this->user = $this->auth->guard($guard)->user();
+        $this->user = null;
+        $this->guardName = $guard;
 
         return $this;
     }
@@ -104,7 +112,7 @@ final class UnusedPassword implements ValidationRule
             return;
         }
 
-        $user = $this->user ?? $this->auth->guard()->user();
+        $user = $this->user ?? $this->auth->guard($this->guardName)->user();
 
         if (! $user instanceof Authenticatable) {
             throw MissingPasswordSubject::forReuseCheck();

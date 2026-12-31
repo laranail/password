@@ -62,7 +62,7 @@ app(UnusedPassword::class)->for($request->user())
 | `for(Authenticatable)` | the account whose history to check |
 | `forNewAccount()` | there is no account yet — registration |
 | `keeping(int)` | override the policy's `keep` for this field |
-| `guard(string)` | which guard to read the signed-in account from |
+| `guard(string)` | which guard to read the signed-in account from, at validation time; nobody signed in on it throws |
 
 Given neither `for()` nor `forNewAccount()`, it reads the signed-in account from the guard. With
 no signed-in account either, it throws `MissingPasswordSubject`. A reuse rule that cannot

@@ -24,6 +24,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - With `laranail.password.connection` set, recording a change opened its transaction on the default connection, so a failed state write left the archived hash behind. The transaction now runs on the configured connection.
 - An account whose identifier was a value object (a UUID or ULID class, or anything else not scalar) was stored under an empty key, so all such accounts shared one history and one forced-change flag: one person's password change could lift another's. `Stringable` identifiers are now used as they read, and a write for an account with no identifier throws `UnidentifiedAccount`. Rows already stored with an empty `user_id` are shared data: review and delete them.
 - A mistyped or empty `LARANAIL_PASSWORD_MINIMUM_SCORE`, `_MINIMUM_LENGTH` or `_KEEP` was cast to 0, silently switching off the strength floor, the length floor or the history check, and a mistyped `_MAXIMUM_AGE_DAYS` disabled expiry. An empty value is now the default and anything else that is not a whole number throws. If you published the config file, replace its `(int) env(...)` lines.
+- `UnusedPassword::guard('admin')` with nobody signed in on that guard checked the default guard's account instead, so the reuse rule passed or failed against the wrong history. It now throws `MissingPasswordSubject`, and reads the guard's user when the value is validated.
 
 ## [0.1.0] - 2026-12-14
 
