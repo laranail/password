@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Password\Commands;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Password\PasswordManager;
@@ -56,7 +57,8 @@ final class RequireChangeCommand extends Command
         }
         $clearing = $this->option('clear') === true;
 
-        $query = $model::query();
+        // Soft-deleted accounts too: one that is restored must not come back without the reset.
+        $query = $model::query()->withoutGlobalScope(SoftDeletingScope::class);
 
         if ($single) {
             $query->whereKey((string) $one);

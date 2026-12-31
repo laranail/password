@@ -68,7 +68,7 @@ php artisan laranail::password.require-change --reason="policy change"   # every
 php artisan laranail::password.require-change --user=9d4c... --clear
 ```
 
-Sets or clears the change requirement. An empty `--user=` fails, here and on `prune`. Without
+Sets or clears the change requirement, on soft-deleted accounts too. An empty `--user=` fails, here and on `prune`. Without
 `--user` it affects **every** account, so it
 confirms first — again in every environment — and `--force` skips the prompt.
 
