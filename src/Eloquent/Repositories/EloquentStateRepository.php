@@ -108,7 +108,7 @@ final readonly class EloquentStateRepository implements StateRepository, TenantP
     {
         $key = [
             'user_type' => $this->accountType($user),
-            'user_id'   => $this->accountId($user),
+            'user_id'   => $this->writableAccountId($user),
         ];
 
         $now = CarbonImmutable::now();

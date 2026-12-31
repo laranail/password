@@ -22,6 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The scorer accepted up to 4096 characters and every combination of substitution characters, so one unauthenticated request to the strength meter or a form using `StrongPassword` could hold a CPU for minutes (200 characters took 59 seconds). It now scores at most 100 characters and 16 substitution readings. A long password whose opening is weak, which used to pass on its full length, is now refused.
 - The strength meter passed any number of `context` strings of any length to the scorer. It now takes ten, each at most 256 characters.
 - With `laranail.password.connection` set, recording a change opened its transaction on the default connection, so a failed state write left the archived hash behind. The transaction now runs on the configured connection.
+- An account whose identifier was a value object (a UUID or ULID class, or anything else not scalar) was stored under an empty key, so all such accounts shared one history and one forced-change flag: one person's password change could lift another's. `Stringable` identifiers are now used as they read, and a write for an account with no identifier throws `UnidentifiedAccount`. Rows already stored with an empty `user_id` are shared data: review and delete them.
 
 ## [0.1.0] - 2026-12-14
 

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\Password\Eloquent\Concerns;
 
+use Stringable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Simtabi\Laranail\Password\Domain\Exceptions\UnidentifiedAccount;
 
 /**
  * Turns an authenticatable into the `(user_type, user_id)` pair both tables key on.
@@ -31,18 +33,26 @@ trait ResolvesAccount
     }
 
     /**
-     * The key, as a string, because the column is a string for every key type.
+     * The key, as a string, because the column is a string for every key type. A value object
+     * such as a UUID class is read through `__toString()`.
      *
-     * A non-scalar identifier yields an empty string rather than a type error. That
-     * cannot happen through any guard Laravel ships, and an empty key matches no row, so
-     * the failure mode is "this account has no history" rather than "this account shares
-     * another account's history" — the right direction to fail for a check whose answer
-     * decides whether a password is accepted.
+     * Anything else yields an empty string, which matches no row: reads answer "no history"
+     * rather than another account's history. Writes use {@see writableAccountId()}.
      */
     private function accountId(Authenticatable $user): string
     {
         $id = $user->getAuthIdentifier();
 
-        return is_scalar($id) ? (string) $id : '';
+        return is_scalar($id) || $id instanceof Stringable ? (string) $id : '';
+    }
+
+    /**
+     * @throws UnidentifiedAccount when the key is empty, which every such account would share.
+     */
+    private function writableAccountId(Authenticatable $user): string
+    {
+        $id = $this->accountId($user);
+
+        return $id !== '' ? $id : throw UnidentifiedAccount::missingIdentifier();
     }
 }

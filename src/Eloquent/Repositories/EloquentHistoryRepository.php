@@ -42,7 +42,7 @@ final readonly class EloquentHistoryRepository implements HistoryRepository, Ten
         PasswordHistoryEntry::query()->firstOrCreate(
             [
                 'user_type' => $this->accountType($user),
-                'user_id'   => $this->accountId($user),
+                'user_id'   => $this->writableAccountId($user),
                 'password'  => $hash->value,
             ],
             [
