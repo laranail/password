@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Password\Rules;
 
 use Closure;
+use SensitiveParameter;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -88,7 +89,7 @@ final class StrongPassword implements DataAwareRule, ValidationRule
         return $this;
     }
 
-    public function validate(string $attribute, mixed $value, Closure $fail): void
+    public function validate(string $attribute, #[SensitiveParameter] mixed $value, Closure $fail): void
     {
         if (! is_string($value)) {
             $fail('laranail/password::validation.must_be_a_string')->translate();

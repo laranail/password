@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Password\Rules;
 
 use Closure;
+use SensitiveParameter;
 use Throwable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -98,7 +99,7 @@ final class UnusedPassword implements ValidationRule
         return $this;
     }
 
-    public function validate(string $attribute, mixed $value, Closure $fail): void
+    public function validate(string $attribute, #[SensitiveParameter] mixed $value, Closure $fail): void
     {
         if ($this->newAccount) {
             return;
