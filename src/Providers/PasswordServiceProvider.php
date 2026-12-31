@@ -184,10 +184,11 @@ class PasswordServiceProvider extends PackageServiceProvider
         $this->app->scopedIf(StateRepository::class, EloquentStateRepository::class);
 
         // The recorder's transaction must run on the connection the repositories write to,
-        // so the binding resolves the configured one rather than whatever happens to be
-        // default. A null connection name means the application's default, which is what
-        // Eloquent uses too.
-        $this->app->scopedIf(ConnectionInterface::class, function (): ConnectionInterface {
+        // so it is given the configured one rather than whatever happens to be default. A
+        // null connection name means the application's default, which is what Eloquent uses
+        // too. Contextual, because `ConnectionInterface` is already an alias of the default
+        // connection, so a plain binding for it never took effect.
+        $this->app->when(PasswordChangeRecorder::class)->needs(ConnectionInterface::class)->give(function (): ConnectionInterface {
             $name = $this->config()->get('laranail.password.connection');
 
             return $this->app->make(ConnectionResolverInterface::class)
