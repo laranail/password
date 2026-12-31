@@ -30,6 +30,9 @@ return [
     | The one policy every part of this package reads: the validation rules, the
     | generators' defaults, and the expiry check.
     |
+    | A value that is not a whole number is left as it is, and refused when the policy is
+    | built. Casting it would read a typo as 0, which switches the check off.
+    |
     */
 
     'policy' => [
@@ -37,19 +40,19 @@ return [
         // zxcvbn 0-4. 3 is "safely unguessable" (10^8 guesses) and is the default
         // because 2 falls to an offline attack on a fast hash, while 4 rejects most
         // passwords a person can actually remember.
-        'minimum_score' => (int) env('LARANAIL_PASSWORD_MINIMUM_SCORE', 3),
+        'minimum_score' => filter_var(env('LARANAIL_PASSWORD_MINIMUM_SCORE', 3), FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE) ?? env('LARANAIL_PASSWORD_MINIMUM_SCORE'),
 
         // NIST SP 800-63B sets 8 as the floor and recommends more; 12 is the default
         // here because the score floor above does the real work and a longer minimum
         // mostly pushes people towards patterns the scorer already refuses.
-        'minimum_length' => (int) env('LARANAIL_PASSWORD_MINIMUM_LENGTH', 12),
+        'minimum_length' => filter_var(env('LARANAIL_PASSWORD_MINIMUM_LENGTH', 12), FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE) ?? env('LARANAIL_PASSWORD_MINIMUM_LENGTH'),
 
         // How many previous passwords are remembered and refused. 0 — the default —
         // keeps no archive at all, because the check is NOT free: it costs one hash
         // verification per remembered entry, at the application's own cost factor, on a
         // form that need not be authenticated. Turn it on deliberately, and rate-limit
         // the routes that reach it. Capped at 100; see the Keep value object.
-        'keep' => (int) env('LARANAIL_PASSWORD_KEEP', 0),
+        'keep' => filter_var(env('LARANAIL_PASSWORD_KEEP', 0), FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE) ?? env('LARANAIL_PASSWORD_KEEP'),
 
         // Force a change once the current password is this old. Null disables expiry,
         // which is the default and matches NIST SP 800-63B: routine rotation makes

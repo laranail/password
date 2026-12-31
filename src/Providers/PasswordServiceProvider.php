@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Password\Providers;
 
 use DateInterval;
+use InvalidArgumentException;
 use ZxcvbnPhp\Zxcvbn;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -222,20 +223,37 @@ class PasswordServiceProvider extends PackageServiceProvider
         $this->app->scopedIf(PasswordPolicy::class, function (): PasswordPolicy {
             $config = $this->config();
 
-            $days = $config->get('laranail.password.policy.maximum_age_days');
+            $days = $this->wholeNumber('maximum_age_days', 0);
 
             return new PasswordPolicy(
-                minimumScore: $config->integer('laranail.password.policy.minimum_score', 3),
-                minimumLength: $config->integer('laranail.password.policy.minimum_length', 12),
-                keep: Keep::of($config->integer('laranail.password.policy.keep', 0)),
-                maximumAge: is_numeric($days) && (int) $days > 0
-                    ? new DateInterval('P' . (int) $days . 'D')
-                    : null,
+                minimumScore: $this->wholeNumber('minimum_score', 3),
+                minimumLength: $this->wholeNumber('minimum_length', 12),
+                keep: Keep::of($this->wholeNumber('keep', 0)),
+                maximumAge: $days > 0 ? new DateInterval('P' . $days . 'D') : null,
                 unreadableHistory: UnreadableHistory::fromConfig(
                     $config->get('laranail.password.on_store_error'),
                 ),
             );
         });
+    }
+
+    /**
+     * A numeric policy setting. Unset or empty means the default; anything else that is not
+     * a whole number is refused, because reading it as 0 would switch the check off.
+     */
+    private function wholeNumber(string $key, int $default): int
+    {
+        $value = $this->config()->get('laranail.password.policy.' . $key);
+
+        if ($value === null || $value === '') {
+            return $default;
+        }
+
+        $number = filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE);
+
+        return is_bool($value) || $number === null
+            ? throw new InvalidArgumentException("laranail.password.policy.{$key} must be a whole number.")
+            : $number;
     }
 
     /**

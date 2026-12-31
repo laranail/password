@@ -33,6 +33,8 @@ turns one form submission into minutes of CPU. A negative value is refused outri
 than read as zero, and so is a non-numeric one — `(int) 'five'` is 0, which is a *valid* keep,
 so a typo would otherwise switch the archive off and look deliberate.
 
+The same holds for `minimum_score`, `minimum_length` and `maximum_age_days`: unset or empty means the default, and anything else that is not a whole number throws when the policy is built. A config file published by 0.1.0 still casts with `(int)`; copy the new lines over.
+
 `maximum_age_days` is `null`, meaning passwords do not expire. Forced rotation on a schedule
 is not current guidance (NIST SP 800-63B), so the capability ships available and unused. An
 account whose `set_at` is unknown is treated as **not** stale: refusing a legacy or backfilled
