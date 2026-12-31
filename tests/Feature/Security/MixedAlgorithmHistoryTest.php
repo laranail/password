@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Hash;
-use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
-use Simtabi\Laranail\Password\Domain\ValueObjects\HashedPassword;
-use Simtabi\Laranail\Password\Domain\ValueObjects\Keep;
-use Simtabi\Laranail\Password\Domain\ValueObjects\PasswordOrigin;
 use Simtabi\Laranail\Password\Facades\Password;
 use Simtabi\Laranail\Password\Tests\Fixtures\User;
+use Simtabi\Laranail\Password\Domain\ValueObjects\Keep;
+use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
+use Simtabi\Laranail\Password\Domain\ValueObjects\HashedPassword;
+use Simtabi\Laranail\Password\Domain\ValueObjects\PasswordOrigin;
 
 /**
  * After an application changes hashing algorithm, one entry the hasher refuses must not stop the

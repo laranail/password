@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Password\Commands;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Password\PasswordManager;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Simtabi\Laranail\Console\Tools\Commands\Command;
 use Illuminate\Contracts\Config\Repository as Config;
 use Simtabi\Laranail\Console\Tools\Commands\Concerns\SupportsNamespacedNames;

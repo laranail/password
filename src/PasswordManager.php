@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\Password;
 
-use Illuminate\Contracts\Container\Container;
 use DateInterval;
 use SensitiveParameter;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Password\Builders\PasswordBuilder;
 use Simtabi\Laranail\Password\Domain\ValueObjects\Keep;

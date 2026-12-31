@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Validator;
-use Simtabi\Laranail\Password\Domain\Policy\PasswordPolicy;
 use Simtabi\Laranail\Password\Facades\Password;
 use Simtabi\Laranail\Password\Rules\StrongPassword;
+use Simtabi\Laranail\Password\Domain\Policy\PasswordPolicy;
 
 /**
  * A policy set at run time is the one the validation rules enforce.
