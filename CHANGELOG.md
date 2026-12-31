@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-05
+
 ### Added
 
 - The suite runs on MySQL and PostgreSQL, not only SQLite. The harness reads `DB_CONNECTION`
