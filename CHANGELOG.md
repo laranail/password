@@ -20,6 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Security
 
 - The scorer accepted up to 4096 characters and every combination of substitution characters, so one unauthenticated request to the strength meter or a form using `StrongPassword` could hold a CPU for minutes (200 characters took 59 seconds). It now scores at most 100 characters and 16 substitution readings. A long password whose opening is weak, which used to pass on its full length, is now refused.
+- The strength meter passed any number of `context` strings of any length to the scorer. It now takes ten, each at most 256 characters.
 
 ## [0.1.0] - 2026-12-14
 

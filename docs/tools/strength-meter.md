@@ -47,7 +47,7 @@ Nothing is logged and nothing is stored. The password exists for the length of o
 
 ## Context
 
-`context` is read only from that key, and only its string entries. An endpoint that fed its
+`context` is read only from that key, and only its string entries: the first ten, each cut to 256 characters. An endpoint that fed its
 whole request body to the scorer would let a caller put arbitrary strings into the scoring
 context. Read [scoring](scoring.md) before relying on it: the bundled engine penalises an exact
 match and nothing else.
